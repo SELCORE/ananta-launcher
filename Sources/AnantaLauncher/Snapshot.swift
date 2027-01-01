@@ -24,7 +24,7 @@ enum Snapshot {
                 model.work = nil; model.status = ready; model.error = LauncherError("게임 실행 도구의 체크섬이 달라서 설치하지 않았어요. 다시 시도해 주세요.").message
                 save(MainView(model: model), to, "3-ready-error")
                 model.error = nil; model.daysLeft = nil; model.status = play; save(MainView(model: model), to, "4-play")
-                for tab in [SettingsPanel.Tab.general, .game] {
+                for tab in SettingsPanel.Tab.allCases {
                     save(SettingsPanel(model: model, moving: .constant(true), close: {}, tab: tab).environment(\.colorScheme, .dark).foregroundStyle(.white), to, "5-settings-\(tab)")
                 }
                 model.hero = nil; model.status = ready; save(MainView(model: model), to, "6-no-video")

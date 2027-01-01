@@ -141,6 +141,7 @@ public struct Launcher: Sendable {
                 throw LauncherError("공식 런처를 찾지 못했어요. 설치하거나 실행 파일을 골라 주세요.")
             }
             try needStopped()
+            try await windows.apply(settings, with: runtime)
             let file = URL(fileURLWithPath: path)
             let process = try Program.start(runtime.wine, [path] + settings.launchArguments, environment: runtime.environment(settings),
                                             folder: file.deletingLastPathComponent(), log: home.logs.appending(path: "play.log"))

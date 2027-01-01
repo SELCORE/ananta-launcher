@@ -1,6 +1,6 @@
 # 무한대 런처 (기반)
 
-[English](README.md)
+[English](README.md) · **한국어** · [日本語](docs/README.ja.md) · [简体中文](docs/README.zh-Hans.md) · [繁體中文](docs/README.zh-Hant.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Italiano](docs/README.it.md) · [Español (España)](docs/README.es-ES.md) · [Español (Latinoamérica)](docs/README.es-419.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Русский](docs/README.ru.md) · [Polski](docs/README.pl.md) · [Tiếng Việt](docs/README.vi.md) · [ไทย](docs/README.th.md) · [العربية](docs/README.ar.md)
 
 Windows용 무한대(ANANTA)를 Apple Silicon 맥에서 Wine으로 켜기 위한 비공식 런처의 뼈대예요. 게임이 아직 나오지 않아서 실제로 켜지는지는 아무도 몰라요.
 
@@ -15,7 +15,8 @@ Windows용 무한대(ANANTA)를 Apple Silicon 맥에서 Wine으로 켜기 위한
 - 공식 사이트 첫 화면 느낌의 화면과 출시일까지 남은 날. 배경 영상(10MB)은 처음 켤 때 공식 사이트에서 사용자 맥으로 받아요
 - 화면을 창 없이 그림으로 뽑기: `ANANTA_SNAPSHOT=<폴더>`로 앱 실행 파일을 켜요
 - 무한대가 지원하는 16개 언어. 맥 언어를 따라가고 설정 > 일반에서 바꿀 수 있어요
-- 설정과, 같은 일을 하는 터미널 명령 `anantactl`
+- 설정: Retina, Metal HUD, 게임이 안 보일 때 FPS, DX11 프레임 제한, 맥 전체 화면, 왼쪽 Command를 Ctrl로, 실행 인자, 자세한 Wine 기록, 기본값으로 되돌리기
+- 같은 일을 하는 터미널 명령 `anantactl`
 
 ## 게임 정보를 알게 되면 채울 곳
 `Sources/AnantaCore/GameProfile.swift`의 `ananta` 하나예요. 비어 있는 값은 추측하지 않고 사용자에게 파일을 고르게 해요.
@@ -27,7 +28,7 @@ D3DMetal(DX12), 앱 업데이트, 충돌 진단, 소식은 없어요. 실버팰�
 ## 구조
 - `Sources/AnantaCore` 실제 일을 하는 코드. 시작점은 `Launcher.swift`
 - `Sources/AnantaLauncher` 앱 화면, `Sources/anantactl` 터미널 명령
-- `Sources/AnantaCore/Translations` 언어별 문구. 코드의 한국어가 열쇠고, 빠지거나 남는 문구가 있으면 테스트가 실패해요. 터미널 명령의 도움말만 한국어예요
+- `Sources/AnantaCore/Translations` 언어별 문구. 코드의 한국어가 열쇠고, 빠지거나 남는 문구가 있으면 테스트가 실패해요.
 - `Tests` 가짜 Wine으로 도는 테스트
 
 데이터는 `~/Library/Application Support/Ananta Launcher`에 따로 둬서 실버팰리스 런처와 섞이지 않아요. `ANANTA_HOME`으로 바꿀 수 있어요.

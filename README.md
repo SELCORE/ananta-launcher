@@ -1,6 +1,6 @@
 # Ananta Launcher
 
-[한국어](README.ko.md)
+**English** · [한국어](README.ko.md) · [日本語](docs/README.ja.md) · [简体中文](docs/README.zh-Hans.md) · [繁體中文](docs/README.zh-Hant.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Italiano](docs/README.it.md) · [Español (España)](docs/README.es-ES.md) · [Español (Latinoamérica)](docs/README.es-419.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Русский](docs/README.ru.md) · [Polski](docs/README.pl.md) · [Tiếng Việt](docs/README.vi.md) · [ไทย](docs/README.th.md) · [العربية](docs/README.ar.md)
 
 unofficial mac launcher for ANANTA (apple silicon), runs the windows version with wine. not affiliated with netease games or naked rain.
 
@@ -16,6 +16,7 @@ grab `AnantaLauncher.dmg` from [releases](https://github.com/SELCORE/ananta-laun
 - makes the windows environment, redoes a half-made one
 - installs the official pc installer you pick, starts and stops the official launcher
 - tells you which anti-cheat came with the game, by file name. it only looks
+- settings for retina, metal hud, frame limits, full screen, keys, launch arguments and logs
 - 16 languages, the same ones as the game
 - background video comes from the official site on first start, it's not in this repo
 

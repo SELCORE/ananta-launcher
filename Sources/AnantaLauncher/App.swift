@@ -72,7 +72,12 @@ final class Model: ObservableObject {
     }
 
     func setUp() { perform(tr("준비하는 중")) { try await $0.setUp(progress: $1) } }
-    func play() { perform(tr("공식 런처를 켜는 중")) { l, _ in try await l.play() } }
+    func play() {
+        perform(tr("공식 런처를 켜는 중")) { l, _ in
+            try await l.play()
+            if try Settings.load(l.home).hideOnPlay { await NSApp.hide(nil) }
+        }
+    }
     func stop() { perform(tr("끄는 중")) { l, _ in try await l.stop() } }
     func downloadAndInstall() {
         perform(tr("공식 설치 파일 받기")) { l, p in _ = try await l.install(l.downloadInstaller(progress: p), progress: p) }

@@ -14,6 +14,21 @@ struct WindowsEnvironment {
             && home.prefix.appending(path: "system.reg").fileBytes > 0
     }
 
+    /// The settings that Wine keeps in its registry. Written only when they changed, and only while nothing runs in this Wine.
+    /// A failure doesn't stop the start: the values are tried again with the next one.
+    func apply(_ settings: Settings, with runtime: WineRuntime) async throws {
+        let values = [("RetinaMode", settings.retina), ("LeftCommandIsCtrl", settings.leftCommandIsControl)]
+        let wanted = values.map { "\($0)=\($1)" }.joined(separator: "\n"), applied = home.prefix.appending(path: ".ananta-applied")
+        guard (try? String(contentsOf: applied, encoding: .utf8)) != wanted else { return }
+        try? fm.removeItem(at: applied)
+        for (name, on) in values {
+            let code = try? await Program.run(runtime.wine, ["reg", "add", #"HKCU\Software\Wine\Mac Driver"#, "/v", name, "/d", on ? "y" : "n", "/f"],
+                                              environment: runtime.environment(settings), log: home.logs.appending(path: "settings.log"), within: 60)
+            guard code == 0 else { return }
+        }
+        try? wanted.write(to: applied, atomically: true, encoding: .utf8)
+    }
+
     func make(with runtime: WineRuntime, progress: @escaping ProgressReport) async throws {
         guard !isReady else { return }
         progress(tr("Windows 환경 만들기 (1~2분)"), nil)

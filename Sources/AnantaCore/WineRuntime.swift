@@ -70,7 +70,7 @@ struct WineRuntime {
         var env = base.filter { !$0.key.hasPrefix("DYLD_") && !$0.key.hasPrefix("WINE") }
         let lib = home.wine.appending(path: "lib").path
         env["WINEPREFIX"] = home.prefix.path
-        env["WINEDEBUG"] = "-all"
+        env["WINEDEBUG"] = settings.wineLog ? "-all,err+all,fixme+ntoskrnl" : "-all"
         env["WINEMSYNC"] = "1"
         env["WINEESYNC"] = "1"
         env["WINE_SILVER_TPSHELL"] = "0"   // stays off: it gives a protection module false answers, that is a bypass
@@ -78,6 +78,10 @@ struct WineRuntime {
         env["DYLD_FALLBACK_LIBRARY_PATH"] = "\(lib):\(lib)/external:/usr/lib"
         env["DYLD_FALLBACK_FRAMEWORK_PATH"] = "\(lib)/external"
         env["MTL_HUD_ENABLED"] = settings.metalHUD ? "1" : "0"
+        env["WINE_SILVER_HIDDEN_FPS"] = String(settings.hiddenFPS)
+        env["WINE_SILVER_NATIVE_FULLSCREEN"] = settings.fullScreenSpace ? "1" : "0"
+        // SDR only: DXMT calls an XDR screen HDR10, and games that draw HDR on it look washed out
+        env["DXMT_CONFIG"] = "dxgi.forceSDR=True;" + (settings.maxFPS > 0 ? "d3d11.preferredMaxFrameRate=\(settings.maxFPS);" : "")
         return env
     }
 }

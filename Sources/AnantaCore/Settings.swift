@@ -1,22 +1,72 @@
 import Foundation
 
+/// What the user can choose. Wine reads all of it at a start, so a change counts from the next one.
 public struct Settings: Codable, Equatable, Sendable {
     /// The .exe that Play starts: the official launcher. nil until it is found or picked.
     public var launcherPath: String?
     public var launchArguments: [String] = []
-    public var metalHUD = false
     /// nil: the Mac's language.
     public var language: Language?
+    public var hideOnPlay = false
+
+    public var metalHUD = false
+    /// Every pixel of the screen: sharper and slower.
+    public var retina = false
+    /// Frames a second while the game's window can't be seen. 0: no limit.
+    public var hiddenFPS = 30
+    public static let hiddenFPSChoices = [15, 30, 60, 0]
+    /// The most frames a second DXMT shows, for DirectX 10 and 11. 0: no limit.
+    public var maxFPS = 0
+    public static let maxFPSChoices = [0, 30, 60, 120]
+    /// Full screen goes into a Space of its own, as with Mac apps.
+    public var fullScreenSpace = false
+
+    public var leftCommandIsControl = true
+    /// Errors of Wine and the kernel functions it lacks, in logs/play.log.
+    public var wineLog = false
 
     public init() {}
 
-    /// A key that is missing keeps its default, so a newer version can add settings.
+    /// A key that is missing or makes no sense keeps its default, so versions can add and change settings.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        launcherPath = try c.decodeIfPresent(String.self, forKey: .launcherPath)
-        launchArguments = try c.decodeIfPresent([String].self, forKey: .launchArguments) ?? []
-        metalHUD = try c.decodeIfPresent(Bool.self, forKey: .metalHUD) ?? false
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decodeIfPresent(T.self, forKey: key) { value = v } }
+        launcherPath = (try? c.decodeIfPresent(String.self, forKey: .launcherPath)) ?? nil
         language = (try? c.decodeIfPresent(String.self, forKey: .language)).flatMap { $0 }.flatMap(Language.init)
+        read(.launchArguments, &launchArguments)
+        read(.hideOnPlay, &hideOnPlay)
+        read(.metalHUD, &metalHUD)
+        read(.retina, &retina)
+        read(.hiddenFPS, &hiddenFPS)
+        read(.maxFPS, &maxFPS)
+        read(.fullScreenSpace, &fullScreenSpace)
+        read(.leftCommandIsControl, &leftCommandIsControl)
+        read(.wineLog, &wineLog)
+        if !Self.hiddenFPSChoices.contains(hiddenFPS) { hiddenFPS = Settings().hiddenFPS }
+        if !Self.maxFPSChoices.contains(maxFPS) { maxFPS = Settings().maxFPS }
+    }
+
+    /// Everything as it was, except what was found out or chosen once: the official launcher and the language.
+    public var withDefaults: Settings {
+        var s = Settings()
+        s.launcherPath = launcherPath
+        s.language = language
+        return s
+    }
+
+    /// The arguments as one line to edit. An argument with a space is in double quotes.
+    public var argumentLine: String {
+        get { launchArguments.map { $0.contains(" ") || $0.isEmpty ? "\"\($0)\"" : $0 }.joined(separator: " ") }
+        set {
+            var words: [String] = [], word = "", started = false, quoted = false
+            for c in newValue {
+                if c == "\"" { quoted.toggle(); started = true }
+                else if c.isWhitespace, !quoted { if started { words.append(word); word = ""; started = false } }
+                else { word.append(c); started = true }
+            }
+            if started { words.append(word) }
+            launchArguments = words
+        }
     }
 
     public static func load(_ home: Home) throws -> Settings {

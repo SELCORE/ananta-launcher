@@ -21,6 +21,7 @@ final class LauncherTests: XCTestCase {
         let wine = """
         #!/bin/bash
         if [ "$1" = wineboot ]; then S="$WINEPREFIX/drive_c/windows/system32"; mkdir -p "$S"; \(boot); exit 0; fi
+        if [ "$1" = reg ]; then echo "$5=$7" >> "$WINEPREFIX/reg"; exit 0; fi
         echo "$1|$2|$PWD|$WINE_SILVER_TPSHELL" > "$WINEPREFIX/ran"
         case "$1" in *setup.exe) mkdir -p "$WINEPREFIX/drive_c/Game"; cp "$1" "$WINEPREFIX/drive_c/Game/Official.exe";; esac
         """
@@ -60,6 +61,44 @@ final class LauncherTests: XCTestCase {
         let ran = try String(contentsOf: home.prefix.appending(path: "ran"), encoding: .utf8)
         XCTAssertTrue(ran.contains("Game/Official.exe||"))
         XCTAssertTrue(ran.hasSuffix("/Game|0\n"), "starts in its own folder, with the protection workaround off: \(ran)")
+    }
+
+    func testSettingsReachWine() async throws {
+        let (release, archive) = try fakeWine()
+        let l = Launcher(home: home, release: release)
+        try await l.setUp(archive: archive, progress: quiet)
+        _ = try await l.install(exe("setup.exe"), progress: quiet)
+        try l.setOfficialLauncher(home.driveC.appending(path: "Game/Official.exe"))
+        let registry = home.prefix.appending(path: "reg")
+        try await l.play()
+        XCTAssertEqual(try String(contentsOf: registry, encoding: .utf8), "RetinaMode=n\nLeftCommandIsCtrl=y\n")
+        try await l.play()
+        XCTAssertEqual(try String(contentsOf: registry, encoding: .utf8).split(separator: "\n").count, 2, "unchanged values are not written again")
+        var s = try Settings.load(home)
+        s.retina = true; s.leftCommandIsControl = false; s.argumentLine = "-a \"b c\" \"\" -d"
+        XCTAssertEqual(s.launchArguments, ["-a", "b c", "", "-d"])
+        XCTAssertEqual(s.argumentLine, "-a \"b c\" \"\" -d")
+        try s.save(home)
+        try await l.play()
+        XCTAssertTrue(try String(contentsOf: registry, encoding: .utf8).hasSuffix("RetinaMode=y\nLeftCommandIsCtrl=n\n"))
+        XCTAssertTrue(try String(contentsOf: home.prefix.appending(path: "ran"), encoding: .utf8).contains("Official.exe|-a|"))
+
+        let wine = WineRuntime(home)
+        var env = wine.environment(Settings(), base: ["DXMT_CONFIG": "x", "WINEDEBUG": "+all"])
+        XCTAssertEqual([env["WINE_SILVER_HIDDEN_FPS"], env["WINE_SILVER_NATIVE_FULLSCREEN"], env["WINEDEBUG"], env["DXMT_CONFIG"]], ["30", "0", "-all", "dxgi.forceSDR=True;"])
+        s.hiddenFPS = 0; s.maxFPS = 60; s.fullScreenSpace = true; s.wineLog = true
+        env = wine.environment(s, base: [:])
+        XCTAssertEqual([env["WINE_SILVER_HIDDEN_FPS"], env["WINE_SILVER_NATIVE_FULLSCREEN"], env["DXMT_CONFIG"]], ["0", "1", "dxgi.forceSDR=True;d3d11.preferredMaxFrameRate=60;"])
+        XCTAssertTrue(env["WINEDEBUG"]?.contains("fixme+ntoskrnl") == true)
+        XCTAssertEqual(env["WINE_SILVER_TPSHELL"], "0")
+
+        s.language = .thai
+        XCTAssertEqual([s.withDefaults.launcherPath, s.withDefaults.language?.rawValue], [s.launcherPath, "th"])
+        XCTAssertFalse(s.withDefaults.retina)
+        try "{\"hiddenFPS\":7,\"maxFPS\":\"x\",\"retina\":true}".write(to: home.settings, atomically: true, encoding: .utf8)
+        let odd = try Settings.load(home)
+        XCTAssertEqual([odd.hiddenFPS, odd.maxFPS], [30, 0], "values that make no sense keep the default")
+        XCTAssertTrue(odd.retina)
     }
 
     func testKnownLauncherNameIsFound() async throws {
@@ -145,7 +184,7 @@ final class LauncherTests: XCTestCase {
                     rest = rest.replacingOccurrences(of: String(line[match.range]), with: "")
                 }
                 rest = rest.components(separatedBy: "//  ").first ?? rest
-                if rest.contains(hangul), name != "GameProfile.swift", name != "main.swift" { XCTFail("\(name): Korean without tr: \(line)") }
+                if rest.contains(hangul), name != "GameProfile.swift" { XCTFail("\(name): Korean without tr: \(line)") }
             }
         }
         used = used.filter { $0.contains(hangul) }

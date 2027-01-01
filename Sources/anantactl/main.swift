@@ -2,17 +2,16 @@ import Foundation
 import AnantaCore
 
 setvbuf(stdout, nil, _IOLBF, 0)
-let usage = """
-anantactl status                 지금 상태 (key=value)
-anantactl setup [wine.tar.xz]    Wine과 Windows 환경 준비 (파일을 주면 내려받지 않아요)
-anantactl install [설치파일.exe]  공식 설치 파일 실행
-anantactl set-launcher <exe>     공식 런처 실행 파일 정하기
-anantactl anti-cheat             설치된 게임에 든 안티치트 이름 (보기만 해요)
-anantactl play | stop            공식 런처 켜기 | 이 런처의 Wine 끄기
-ANANTA_HOME=<폴더> 로 데이터 폴더를 바꿀 수 있어요.
-"""
 let launcher = Launcher()
 if let chosen = (try? Settings.load(launcher.home))?.language { Language.current = chosen }
+let usage = [
+    ("status", tr("지금 상태 (key=value)")),
+    ("setup [wine.tar.xz]", tr("Wine과 Windows 환경 준비 (파일을 주면 내려받지 않아요)")),
+    ("install [setup.exe]", tr("공식 설치 파일 실행")),
+    ("set-launcher <exe>", tr("공식 런처 실행 파일 정하기")),
+    ("anti-cheat", tr("설치된 게임에 든 안티치트 이름 (보기만 해요)")),
+    ("play | stop", tr("공식 런처 켜기 | 이 런처의 Wine 끄기")),
+].map { "anantactl " + $0.padding(toLength: 22, withPad: " ", startingAt: 0) + $1 }.joined(separator: "\n") + "\nANANTA_HOME=<folder>             " + tr("데이터 폴더 바꾸기")
 let words = Array(CommandLine.arguments.dropFirst())
 let file = words.dropFirst().first.map { URL(fileURLWithPath: $0) }
 @Sendable func progress(_ text: String, _ fraction: Double?) { print("progress=\(text)") }

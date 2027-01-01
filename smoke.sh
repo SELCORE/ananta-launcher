@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 APP="${1:-build/app.noindex/Ananta Launcher.app}"
 STARTS="${2:-40}"
 DATA="$(mktemp -d)"; trap 'rm -rf "$DATA"' EXIT
+echo '{"autoUpdate":false}' > "$DATA/settings.json"   # github answers only 60 questions an hour for one address
 bad=0
 for run in $(seq "$STARTS"); do
   before=" $(pgrep -x AnantaLauncher | tr '\n' ' ' || true)"
@@ -18,7 +19,7 @@ for run in $(seq "$STARTS"); do
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then kill "$pid"; else echo "start $run ended by itself" >&2; bad=$((bad + 1)); fi
   sleep 0.3
   # the second half with the icon in the menu bar
-  if [ "$run" = $((STARTS / 2)) ]; then echo '{"menuBar":true}' > "$DATA/settings.json"; fi
+  if [ "$run" = $((STARTS / 2)) ]; then echo '{"menuBar":true,"autoUpdate":false}' > "$DATA/settings.json"; fi
 done
 [ $bad = 0 ] || { echo "$bad of $STARTS starts failed" >&2; exit 1; }
 echo "$STARTS starts stayed open"

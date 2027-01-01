@@ -80,6 +80,8 @@ final class Model: ObservableObject {
     @Published var newVersion: String?
     @Published var news: [NewsItem] = []
     @Published var notice: String?
+    /// Apple's license is on the screen.
+    @Published var askingForD3DMetal = false
     let launcher = Launcher()
     let update: AppUpdate
     private lazy var menuBarIcon = MenuBarIcon(self)
@@ -205,6 +207,11 @@ final class Model: ObservableObject {
     }
 
     func reinstallWine() { perform(tr("게임 실행 도구 받기")) { try await $0.reinstallWine(progress: $1) } }
+    /// The button under Apple's license.
+    func acceptD3DMetal() {
+        askingForD3DMetal = false
+        perform(tr("D3DMetal 받기")) { try await $0.installD3DMetal(progress: $1) }
+    }
     func usePreviousWine() { perform(tr("이전 Wine으로 바꾸는 중")) { l, _ in try await l.usePreviousWine() } }
     func makeReport() {
         perform(tr("문제 보고 파일 만드는 중")) { [version = update.current ?? "-"] l, _ in

@@ -16,7 +16,7 @@ struct MainView: View {
     private static let barHeight: CGFloat = 46
     private var ready: Bool { model.status.map { $0.wine != nil && $0.prefixReady } ?? false }
     private var running: Bool { model.status?.wineRunning == true }
-    private var covered: Bool { showSettings || showNews }
+    private var covered: Bool { showSettings || showNews || model.askingForD3DMetal }
     private var idle: Bool { model.work == nil && !running }
     private var direction: LayoutDirection { Language.current.rightToLeft ? .rightToLeft : .leftToRight }
     private var buttonsOnRight: Bool { NSApp?.userInterfaceLayoutDirection == .rightToLeft }
@@ -39,6 +39,7 @@ struct MainView: View {
         .overlay {
             if showSettings { overlay(closeSettings) { SettingsPanel(model: model, moving: $moving, close: closeSettings) } }
             if showNews { overlay(closeNews) { NewsPanel(model: model, page: local?.news, close: closeNews) } }
+            if model.askingForD3DMetal { overlay(closeLicense) { D3DMetalPanel(model: model, close: closeLicense) } }
         }
         .ignoresSafeArea()
         .frame(width: Self.size.width, height: Self.size.height - 28)   // the hidden title bar adds its 28 points again
@@ -46,6 +47,7 @@ struct MainView: View {
         .environment(\.layoutDirection, .leftToRight)   // the picture stays as it is; only the texts turn around
         .preferredColorScheme(.dark)
         .focusEffectDisabled()
+        .onChange(of: model.askingForD3DMetal) { if !model.askingForD3DMetal, model.work != nil { closeSettings() } }   // accepted: show the progress
         .onAppear { model.openWindow = { openWindow(id: "main") }; model.start() }
         .task { await model.loadHero() }
     }
@@ -197,6 +199,8 @@ struct MainView: View {
                     if mainOpensSite { Button(tr("설치 파일 고르기")) { model.pickInstaller() }.disabled(!idle) }
                     Button(tr("설치된 런처")) { model.pickLauncher() }.disabled(!idle).help(tr("설치된 공식 런처의 실행 파일을 골라 주세요."))
                 }
+            } else if model.status?.next == .play, model.launcher.d3dMetalVersion == nil, D3DMetalRelease.newest() != nil {
+                Button(tr("D3DMetal 받기")) { model.askingForD3DMetal = true }.disabled(!idle || running).help(tr("D3DMetal은 DX12 게임에 필요한 Apple의 파일이에요. 고치지 않은 그대로 무료로 나눠요. 읽고 동의하면 받아요."))
             }
         }
         .buttonStyle(Chip())
@@ -237,5 +241,6 @@ struct MainView: View {
         .transition(.opacity)
     }
     private func closeSettings() { withAnimation(.easeIn(duration: 0.16)) { showSettings = false } }
+    private func closeLicense() { withAnimation(.easeIn(duration: 0.16)) { model.askingForD3DMetal = false } }
     private func closeNews() { withAnimation(.easeIn(duration: 0.16)) { showNews = false } }
 }

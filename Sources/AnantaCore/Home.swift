@@ -14,6 +14,7 @@ public struct Home: Sendable {
     public var settings: URL { root.appending(path: "settings.json") }
     public var wine: URL { root.appending(path: "wine", directoryHint: .isDirectory) }
     public var previousWine: URL { root.appending(path: "wine-previous", directoryHint: .isDirectory) }
+    var d3dmetal: URL { root.appending(path: "d3dmetal", directoryHint: .isDirectory) }
     public var prefix: URL { root.appending(path: "prefix", directoryHint: .isDirectory) }
     public var driveC: URL { prefix.appending(path: "drive_c", directoryHint: .isDirectory) }
     public var cache: URL { root.appending(path: "cache", directoryHint: .isDirectory) }

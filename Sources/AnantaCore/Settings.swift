@@ -21,9 +21,18 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Frames a second while the game's window can't be seen. 0: no limit.
     public var hiddenFPS = 30
     public static let hiddenFPSChoices = [15, 30, 60, 0]
-    /// The most frames a second DXMT shows, for DirectX 10 and 11. 0: no limit.
+    /// The most frames a second. 0: no limit.
     public var maxFPS = 0
     public static let maxFPSChoices = [0, 30, 60, 120]
+    /// Counts once D3DMetal is there; until then it is DXMT.
+    public var engine = GraphicsEngine.d3dmetal
+    // For D3DMetal. All three start off: each has frozen or ended Silver Palace on some Macs.
+    /// The game is offered DLSS, and Apple's MetalFX does the work.
+    public var metalFX = false
+    public var rayTracing = false
+    public var metal4 = false
+    /// For DXMT: MetalFX doubles the size of the finished picture.
+    public var upscale = false
     /// Full screen goes into a Space of its own, as with Mac apps.
     public var fullScreenSpace = false
 
@@ -52,6 +61,11 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.retina, &retina)
         read(.hiddenFPS, &hiddenFPS)
         read(.maxFPS, &maxFPS)
+        read(.engine, &engine)
+        read(.metalFX, &metalFX)
+        read(.rayTracing, &rayTracing)
+        read(.metal4, &metal4)
+        read(.upscale, &upscale)
         read(.fullScreenSpace, &fullScreenSpace)
         read(.leftCommandIsControl, &leftCommandIsControl)
         read(.wineLog, &wineLog)

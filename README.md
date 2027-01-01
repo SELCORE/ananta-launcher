@@ -18,13 +18,19 @@ grab `AnantaLauncher.dmg` from [releases](https://github.com/SELCORE/ananta-laun
 - tells you which anti-cheat came with the game, by file name. it only looks
 - updates itself when you quit it, and goes back if the new version doesn't start. you can go back yourself too
 - official news, menu bar icon, reinstall or go back to the previous wine, problem report (a local zip, nothing gets sent)
+- gets apple's D3DMetal for dx12 games once you agree to apple's license, or stays on DXMT (dx11). metalfx, ray tracing and metal 4 are switches, off at first. none of it is tested with ananta yet
 - settings for retina, metal hud, frame limits, full screen, keys, launch arguments and logs
 - 16 languages, the same ones as the game
 - background video comes from the official site on first start, it's not in this repo
 
 ## what it doesn't do
 
-it doesn't change game files, doesn't turn off, trick or hide from the anti-cheat, and doesn't touch your login. the publisher doesn't support macs, so your account could still get banned. use one you can lose.
+it doesn't change game files, doesn't turn off, trick or hide from the anti-cheat, and doesn't touch your login. the publisher doesn't support macs, and its terms forbid "changing the operating environment" with outside software, which could be read as wine too. so your account could still get banned. use one you can lose.
+
+## third party
+
+- [silver wine](https://github.com/SELCORE/silver-wine) with [DXMT](https://github.com/3Shain/dxmt)
+- D3DMetal is apple's, from the game porting toolkit. it's passed on unchanged and for free, under apple's own license, which the app shows before the download and keeps next to the files. not for commercial use
 
 ## build
 

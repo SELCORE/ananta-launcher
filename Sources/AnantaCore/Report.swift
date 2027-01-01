@@ -10,7 +10,7 @@ extension Launcher {
         let s = try? status()
         let facts = ["launcher=\(version)", "macos=\(ProcessInfo.processInfo.operatingSystemVersionString)",
                      "chip=\(Self.sysctl("machdep.cpu.brand_string"))", "memory_gb=\(ProcessInfo.processInfo.physicalMemory >> 30)",
-                     "free_gb=\((home.freeBytes ?? 0) >> 30)", "wine=\(s?.wine ?? "")", "prefix=\(s?.prefixReady == true)",
+                     "free_gb=\((home.freeBytes ?? 0) >> 30)", "wine=\(s?.wine ?? "")", "d3dmetal=\(d3dMetalVersion ?? "")", "prefix=\(s?.prefixReady == true)",
                      "official_launcher=\(s?.officialLauncher ?? "")", "anti_cheats=\(antiCheats().map(\.rawValue).joined(separator: ","))"]
         try Self.scrub(facts.joined(separator: "\n") + "\n").write(to: folder.appending(path: "info.txt"), atomically: true, encoding: .utf8)
         let logs = (try? fm.contentsOfDirectory(at: home.logs, includingPropertiesForKeys: nil))?.filter { $0.pathExtension == "log" } ?? []

@@ -25,8 +25,9 @@ enum Snapshot {
                 model.work = tr("게임 실행 도구 받기"); model.fraction = 0.42; save(MainView(model: model), to, "2-working")
                 model.work = nil; model.status = ready; model.error = LauncherError("게임 실행 도구의 체크섬이 달라서 설치하지 않았어요. 다시 시도해 주세요.").message
                 save(MainView(model: model), to, "3-ready-error")
-                model.error = nil; model.newVersion = "0.1.1"; save(MainView(model: model), to, "3-update"); model.newVersion = nil; model.daysLeft = nil; model.status = play; save(MainView(model: model), to, "4-play")
+                model.error = nil; model.newVersion = "9.9.9"; save(MainView(model: model), to, "3-update"); model.newVersion = nil; model.daysLeft = nil; model.status = play; save(MainView(model: model), to, "4-play")
                 save(NewsPanel(model: model, page: model.launcher.profile.local(in: language)?.news, close: {}).environment(\.colorScheme, .dark).foregroundStyle(.white), to, "7-news")
+                save(D3DMetalPanel(model: model, close: {}, text: String(repeating: "License text. ", count: 200)).environment(\.colorScheme, .dark).foregroundStyle(.white), to, "8-license")
                 for tab in SettingsPanel.Tab.allCases {
                     save(SettingsPanel(model: model, moving: .constant(true), close: {}, tab: tab).environment(\.colorScheme, .dark).foregroundStyle(.white), to, "5-settings-\(tab)")
                 }

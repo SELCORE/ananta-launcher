@@ -16,6 +16,7 @@ Pobierz `AnantaLauncher.dmg` z [Releases](https://github.com/SELCORE/ananta-laun
 - Uruchamia wybrany przez ciebie oficjalny instalator na PC, włącza i zamyka oficjalny launcher.
 - Pokazuje po nazwach plików, jaki anti-cheat jest w grze. Tylko patrzy.
 - Ustawienia Retina, Metal HUD, limitu klatek, pełnego ekranu, klawiszy, argumentów uruchamiania i dzienników.
+- Pobiera D3DMetal od Apple, potrzebny grom DX12, gdy zaakceptujesz licencję Apple. Do wyboru są też MetalFX, ray tracing i Metal 4. Jeszcze niesprawdzone z ANANTA.
 - Sam pobiera nowe wersje i wraca do poprzedniej, jeśli nowa się nie uruchomi. Pokazuje też wiadomości z oficjalnej strony.
 - 16 języków, te same co w grze.
 - Film w tle jest pobierany z oficjalnej strony przy pierwszym uruchomieniu. Nie ma go w tym repozytorium.

@@ -9,9 +9,9 @@ struct SettingsPanel: View {
     @State private var arguments = ""
 
     enum Tab: String, CaseIterable {
-        case general, graphics, input, game, advanced
-        var title: String { switch self { case .general: tr("일반"); case .graphics: tr("그래픽"); case .input: tr("조작"); case .game: tr("게임"); case .advanced: tr("고급") } }
-        var icon: String { switch self { case .general: "gearshape"; case .graphics: "sparkles"; case .input: "keyboard"; case .game: "gamecontroller.fill"; case .advanced: "wrench.and.screwdriver" } }
+        case general, graphics, performance, input, game, advanced
+        var title: String { switch self { case .general: tr("일반"); case .graphics: tr("그래픽"); case .performance: tr("성능"); case .input: tr("조작"); case .game: tr("게임"); case .advanced: tr("고급") } }
+        var icon: String { switch self { case .general: "gearshape"; case .graphics: "sparkles"; case .performance: "speedometer"; case .input: "keyboard"; case .game: "gamecontroller.fill"; case .advanced: "wrench.and.screwdriver" } }
     }
 
     var body: some View {
@@ -69,14 +69,34 @@ struct SettingsPanel: View {
             line
             row(tr("Metal HUD 보이기 (FPS)")) { toggle($model.settings.metalHUD) }
             line
-            row(tr("게임이 안 보일 때 FPS")) { picker($model.settings.hiddenFPS, Settings.hiddenFPSChoices, fps) }
-            line
-            row(tr("DX11 프레임 제한")) { picker($model.settings.maxFPS, Settings.maxFPSChoices, fps) }
-            line
             row(tr("맥 전체 화면 쓰기 (새 데스크톱에서)")) { toggle($model.settings.fullScreenSpace) }
             line
             row(tr("게임 중에는 화면 끄지 않기")) { toggle($model.settings.keepAwake) }
             note(tr("바꾼 설정은 다음에 켤 때부터 적용돼요."))
+        case .performance:
+            let d3dmetal = model.launcher.d3dMetalVersion != nil
+            row(tr("그래픽 엔진")) {
+                if d3dmetal { picker($model.settings.engine, GraphicsEngine.allCases, \.title) }
+                else {
+                    value(GraphicsEngine.dxmt.title)
+                    if D3DMetalRelease.newest() != nil { Button(tr("D3DMetal 받기")) { model.askingForD3DMetal = true }.disabled(model.work != nil || model.status?.wineRunning == true) }
+                }
+            }
+            line
+            row(tr("프레임 제한")) { picker($model.settings.maxFPS, Settings.maxFPSChoices, fps) }
+            line
+            row(tr("게임이 안 보일 때 FPS")) { picker($model.settings.hiddenFPS, Settings.hiddenFPSChoices, fps) }
+            line
+            if d3dmetal, model.settings.engine == .d3dmetal {
+                row(tr("게임의 DLSS를 MetalFX로 돌리기")) { toggle($model.settings.metalFX) }
+                line
+                row(tr("레이 트레이싱 (DX12, 많이 무거워요)")) { toggle($model.settings.rayTracing) }
+                line
+                row(tr("Metal 4로 그리기 (DX12, 멈출 수 있어요)")) { toggle($model.settings.metal4) }
+            } else {
+                row(tr("MetalFX로 화면 키우기 (선명하지만 더 무거워요)")) { toggle($model.settings.upscale) }
+            }
+            note(tr("아직 무한대로 확인하지 못한 설정이에요. 다음에 켤 때부터 적용돼요."))
         case .input:
             row(tr("왼쪽 Command 키를 Ctrl로 쓰기")) { toggle($model.settings.leftCommandIsControl) }
             note(tr("바꾼 설정은 다음에 켤 때부터 적용돼요."))

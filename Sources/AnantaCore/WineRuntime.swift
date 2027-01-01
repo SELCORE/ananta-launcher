@@ -96,13 +96,20 @@ struct WineRuntime {
         env["WINE_SILVER_NATIVE_FULLSCREEN"] = settings.fullScreenSpace ? "1" : "0"
         // SDR only: DXMT calls an XDR screen HDR10, and games that draw HDR on it look washed out
         env["DXMT_CONFIG"] = "dxgi.forceSDR=True;" + (settings.maxFPS > 0 ? "d3d11.preferredMaxFrameRate=\(settings.maxFPS);" : "")
+        if settings.upscale { env["DXMT_METALFX_SPATIAL_SWAPCHAIN"] = "1" }
+        // what each one does: Apple's Read Me of the Game Porting Toolkit. Ray tracing is on by itself from M3 on, so "0" has to be said
+        env["D3DM_ENABLE_METALFX"] = settings.metalFX ? "1" : "0"
+        env["D3DM_SUPPORT_DXR"] = settings.rayTracing ? "1" : "0"
+        env["D3DM_MTL4"] = settings.metal4 ? "1" : "0"
+        if settings.maxFPS > 0 { env["D3DM_MAX_FPS"] = String(settings.maxFPS) }
         for word in Settings.words(settings.variables) {
             guard let at = word.firstIndex(of: "="), at != word.startIndex else { continue }
             let name = String(word[..<at])
-            if !Self.fixed.contains(name), !name.hasPrefix("DYLD_") { env[name] = String(word[word.index(after: at)...]) }
+            if !Self.fixed.contains(name), !["DYLD_", "D3DM_DEVICE_"].contains(where: name.hasPrefix), !word.contains("dxgi.custom") { env[name] = String(word[word.index(after: at)...]) }
         }
         return env
     }
-    /// Not for the user's own variables: where the data is, and the bypass that stays off.
-    private static let fixed: Set = ["WINEPREFIX", "WINE_SILVER_TPSHELL"]
+    /// Not for the user's own variables: where the data is, the bypass that stays off, and everything that tells the game it runs
+    /// on other hardware (docs/GAME-FACTS.ko.md).
+    private static let fixed: Set = ["WINEPREFIX", "WINE_SILVER_TPSHELL", "SteamDeck", "D3DM_VENDOR_ID"]
 }

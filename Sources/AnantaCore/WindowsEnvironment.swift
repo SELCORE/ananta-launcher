@@ -29,6 +29,24 @@ struct WindowsEnvironment {
         try? wanted.write(to: applied, atomically: true, encoding: .utf8)
     }
 
+    /// Puts the chosen engine's files into Wine and lets Windows' system folder follow (wineboot -u).
+    func apply(_ engine: GraphicsEngine, of d3dmetal: D3DMetal, with runtime: WineRuntime) async throws {
+        guard d3dmetal.needsChange(engine) else { return }
+        let log = home.logs.appending(path: "graphics.log")
+        var env = runtime.environment(Settings())
+        env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
+        env["WINEDEBUG"] = "err+all,fixme-all"
+        do {
+            try d3dmetal.put(engine)
+            guard try await Program.run(runtime.wine, ["wineboot", "-u"], environment: env, log: log, within: 300) == 0 else { throw LauncherError("") }
+            try await Program.run(runtime.server, ["-w"], environment: env, within: 60)
+            try d3dmetal.done(engine)
+        } catch {
+            _ = try? await Program.run(runtime.server, ["-k"], environment: env, within: 10)
+            throw LauncherError("그래픽 엔진을 바꾸지 못했어요. 로그: %1", log.path)
+        }
+    }
+
     func make(with runtime: WineRuntime, progress: @escaping ProgressReport) async throws {
         guard !isReady else { return }
         progress(tr("Windows 환경 만들기 (1~2분)"), nil)

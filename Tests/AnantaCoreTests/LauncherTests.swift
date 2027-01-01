@@ -117,12 +117,93 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual([try l.status().wine, l.previousWine], ["one", "two"])
     }
 
+    /// D3DMetal goes into Wine before a start, and DXMT comes back just as it was. Also after a change that was cut off.
+    func testGraphicsEngineIsPutIntoWineAndTakenOutAgain() async throws {
+        let (release, archive) = try fakeWine()
+        let l = Launcher(home: home, release: release), d = D3DMetal(home)
+        try await l.setUp(archive: archive, progress: quiet)
+        try l.setOfficialLauncher(exe("o.exe"))
+        let lib = home.wine.appending(path: "lib/wine")
+        func put(_ folder: URL, _ names: [String], _ text: String) throws {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            for n in names { try text.write(to: folder.appending(path: n), atomically: true, encoding: .utf8) }
+        }
+        func tree() throws -> [String: String] {
+            var all: [String: String] = [:]
+            for f in ["x86_64-windows", "x86_64-unix", "i386-windows"] { for n in try fm.contentsOfDirectory(atPath: lib.appending(path: f).path) { all[f + "/" + n] = try String(contentsOf: lib.appending(path: f + "/" + n), encoding: .utf8) } }
+            return all
+        }
+        try put(lib.appending(path: "x86_64-windows"), ["d3d11.dll", "d3d10core.dll", "dxgi.dll", "d3d9.dll", "winemetal.dll", "user32.dll", "d3d11.dll.wined3d"], "wine")
+        try put(lib.appending(path: "x86_64-unix"), ["winemetal.so", "ntdll.so"], "wine")
+        try put(lib.appending(path: "i386-windows"), ["d3d11.dll", "winemetal.dll"], "wine")
+        let before = try tree()
+        try await l.play()
+        XCTAssertEqual(try tree(), before, "without D3DMetal nothing is touched")
+        XCTAssertFalse(fm.fileExists(atPath: home.wine.appending(path: ".ananta-dxmt").path))
+
+        let apple = root.appending(path: "gptk/redist/lib"), rtf = root.appending(path: "License.rtf")
+        try put(apple.appending(path: "external/D3DMetal.framework"), ["D3DMetal"], "apple")
+        try put(apple.appending(path: "external"), ["libd3dshared.dylib"], "apple")
+        try put(apple.appending(path: "wine/x86_64-windows"), ["d3d11.dll", "d3d12.dll", "dxgi.dll", "nvngx-on-metalfx.dll"], "apple")
+        try fm.createDirectory(at: apple.appending(path: "wine/x86_64-unix"), withIntermediateDirectories: true)
+        for n in ["d3d11.so", "nvngx-on-metalfx.so"] { try fm.createSymbolicLink(atPath: apple.appending(path: "wine/x86_64-unix/" + n).path, withDestinationPath: "../../external/libd3dshared.dylib") }
+        try "{}".write(to: rtf, atomically: true, encoding: .utf8)
+        let zip = root.appending(path: "g.tar")
+        try Process.run(URL(fileURLWithPath: "/usr/bin/tar"), arguments: ["-cf", zip.path, "-C", root.appending(path: "gptk").path, "redist"]).waitUntilExit()
+        let good = D3DMetalRelease(version: "9", minimumMacOS: 1, sha256: try Download.sha256(zip), licenseSHA256: "")
+        await assertFails("쓰지 않았어요") { try await d.install(D3DMetalRelease(version: "9", minimumMacOS: 1, sha256: "0", licenseSHA256: ""), archive: zip, license: rtf, progress: self.quiet) }
+        await assertFails("쓰지 않았어요") { try await d.install(good, archive: zip, license: rtf, progress: self.quiet) }   // not signed by Apple
+        XCTAssertNil(l.d3dMetalVersion)
+        try await d.install(good, archive: zip, license: rtf, signed: false, progress: quiet)
+        XCTAssertEqual(l.d3dMetalVersion, "9")
+        XCTAssertTrue(home.d3dmetal.appending(path: "License.rtf").exists)
+
+        func isD3DMetal() throws {
+            let now = try tree()
+            XCTAssertEqual(["d3d11.dll", "d3d12.dll", "nvngx.dll"].map { now["x86_64-windows/" + $0] }, ["apple", "apple", "apple"])
+            XCTAssertEqual(now["x86_64-unix/nvngx.so"], "apple", "the link finds Apple's library")
+            XCTAssertNil(now["x86_64-windows/d3d10core.dll"], "no mix of both")
+            for name in ["x86_64-windows/d3d9.dll", "x86_64-windows/winemetal.dll", "x86_64-unix/winemetal.so", "i386-windows/d3d11.dll"] { XCTAssertEqual(now[name], "wine", name) }
+        }
+        try await l.play()
+        try isD3DMetal()
+        try fm.removeItem(at: home.wine.appending(path: ".ananta-graphics"))   // cut off in the middle
+        try fm.removeItem(at: lib.appending(path: "x86_64-windows/d3d11.dll"))
+        try await l.play()
+        try isD3DMetal()
+        try fm.removeItem(at: home.wine.appending(path: ".ananta-graphics"))   // cut off, and then D3DMetal is gone
+        let away = root.appending(path: "away")
+        try fm.moveItem(at: home.d3dmetal, to: away)
+        try await l.play()
+        XCTAssertEqual(try tree(), before)
+        try fm.moveItem(at: away, to: home.d3dmetal)
+        try await l.play()
+        try isD3DMetal()
+        var s = try Settings.load(home)
+        s.engine = .dxmt; try s.save(home)
+        try await l.play()
+        XCTAssertEqual(try tree(), before)
+        XCTAssertFalse(home.wine.appending(path: "lib/external").exists)
+    }
+
+    func testD3DMetalFitsTheMac() {
+        XCTAssertEqual([28, 27, 26, 15, 14].map { D3DMetalRelease.newest(macOS: $0)?.version }, ["4.0b4", "4.0b4", "3.0", "3.0", nil])
+        XCTAssertEqual(D3DMetalRelease.newest(macOS: 27)?.url.absoluteString, "https://github.com/SELCORE/silver-palace-launcher/releases/download/d3dmetal-4.0b4/gptk-4.0b4-redist.tar.xz")
+        var s = Settings()
+        func env() -> [String?] { let e = WineRuntime(home).environment(s, base: [:]); return ["D3DM_ENABLE_METALFX", "D3DM_SUPPORT_DXR", "D3DM_MTL4", "D3DM_MAX_FPS", "DXMT_METALFX_SPATIAL_SWAPCHAIN"].map { e[$0] } }
+        XCTAssertEqual(env(), ["0", "0", "0", nil, nil])
+        s.metalFX = true; s.rayTracing = true; s.metal4 = true; s.maxFPS = 60; s.upscale = true
+        XCTAssertEqual(env(), ["1", "1", "1", "60", "1"])
+        XCTAssertFalse(WineRuntime(home).environment(s, base: [:]).keys.contains { $0.contains("VENDOR") || $0.contains("DEVICE") }, "the game is told no other graphics card")
+    }
+
     func testOwnVariablesCannotOpenTheBypass() {
         var s = Settings()
-        s.variables = "DXMT_LOG_LEVEL=info WINE_SILVER_TPSHELL=1 WINEPREFIX=/x DYLD_INSERT_LIBRARIES=/y \"A=b c\" odd =z WINEDEBUG=+seh"
+        s.variables = "DXMT_LOG_LEVEL=info WINE_SILVER_TPSHELL=1 WINEPREFIX=/x DYLD_INSERT_LIBRARIES=/y SteamDeck=1 D3DM_VENDOR_ID=0x10de D3DM_DEVICE_ID=1 DXMT_CONFIG=dxgi.customVendorId=10de; \"A=b c\" odd =z WINEDEBUG=+seh"
         let env = WineRuntime(home).environment(s, base: [:])
         XCTAssertEqual([env["DXMT_LOG_LEVEL"], env["A"], env["WINEDEBUG"]], ["info", "b c", "+seh"])
         XCTAssertEqual([env["WINE_SILVER_TPSHELL"], env["WINEPREFIX"], env["DYLD_INSERT_LIBRARIES"]], ["0", home.prefix.path, nil])
+        XCTAssertEqual([env["SteamDeck"], env["D3DM_VENDOR_ID"], env["D3DM_DEVICE_ID"], env["DXMT_CONFIG"]], [nil, nil, nil, "dxgi.forceSDR=True;"], "no false hardware")
     }
 
     func testNewsPage() {

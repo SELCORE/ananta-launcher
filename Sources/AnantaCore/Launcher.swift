@@ -1,4 +1,4 @@
-import Foundation
+import AppKit   // reads the license, which is RTF
 
 /// What the app and anantactl can do. Both go through here, so they can't behave differently.
 public struct Launcher: Sendable {
@@ -24,6 +24,7 @@ public struct Launcher: Sendable {
 
     private var runtime: WineRuntime { WineRuntime(home) }
     private var windows: WindowsEnvironment { WindowsEnvironment(home) }
+    private var d3dmetal: D3DMetal { D3DMetal(home) }
 
     public func status() throws -> Status {
         let settings = try Settings.load(home)
@@ -75,6 +76,26 @@ public struct Launcher: Sendable {
     }
     public func usePreviousWine() async throws {
         try await home.changing { try needStopped(); try runtime.usePrevious() }
+    }
+
+    /// nil: not downloaded yet.
+    public var d3dMetalVersion: String? { d3dmetal.version }
+    /// Apple's license, for reading before `installD3DMetal`.
+    public func d3dMetalLicense() async throws -> String {
+        guard let release = D3DMetalRelease.newest() else { throw LauncherError("D3DMetal은 macOS 15부터 돼요.") }
+        let data = try Data(contentsOf: await d3dmetal.license(release))
+        return try NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil).string
+    }
+    /// Only after the user has accepted Apple's license.
+    public func installD3DMetal(progress: @escaping ProgressReport) async throws {
+        guard let release = D3DMetalRelease.newest() else { throw LauncherError("D3DMetal은 macOS 15부터 돼요.") }
+        try await home.changing {
+            try needStopped()
+            try await d3dmetal.install(release, archive: nil, license: d3dmetal.license(release), progress: progress)
+            var settings = try Settings.load(home)
+            settings.engine = .d3dmetal
+            try settings.save(home)
+        }
     }
 
     /// Wine and the Windows environment. Does only what is missing. `archive`: a Wine archive that is already on this Mac.
@@ -163,6 +184,7 @@ public struct Launcher: Sendable {
                 throw LauncherError("공식 런처를 찾지 못했어요. 설치하거나 실행 파일을 골라 주세요.")
             }
             try needStopped()
+            try await windows.apply(d3dmetal.engine(for: settings), of: d3dmetal, with: runtime)
             try await windows.apply(settings, with: runtime)
             let file = URL(fileURLWithPath: path)
             let process = try Program.start(runtime.wine, [path] + settings.launchArguments, environment: runtime.environment(settings),

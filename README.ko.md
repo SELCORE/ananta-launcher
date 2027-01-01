@@ -17,7 +17,8 @@ Windows용 무한대(ANANTA)를 Apple Silicon 맥에서 Wine으로 켜기 위한
 - 무한대가 지원하는 16개 언어. 맥 언어를 따라가고 설정 > 일반에서 바꿀 수 있어요
 - 자동 업데이트: 새 버전을 미리 받아 확인해 두고 런처를 끌 때 바꿔요. 켜지지 않으면 원래 버전으로 되돌리고, 직접 되돌릴 수도 있어요
 - 공식 소식, 메뉴 막대 아이콘, Wine 다시 설치와 되돌리기, 문제 보고 파일(내 맥에만 만들어요)
-- 설정: Retina, Metal HUD, 게임이 안 보일 때 FPS, DX11 프레임 제한, 맥 전체 화면, 왼쪽 Command를 Ctrl로, 실행 인자, 환경 변수, 게임 중 화면 켜 두기, 자세한 Wine 기록, 기본값으로 되돌리기
+- 설정: Retina, Metal HUD, 게임이 안 보일 때 FPS, 프레임 제한, 맥 전체 화면, 왼쪽 Command를 Ctrl로, 실행 인자, 환경 변수, 게임 중 화면 켜 두기, 자세한 Wine 기록, 기본값으로 되돌리기
+- 그래픽 엔진: DXMT(DX11)가 기본이고, DX12 게임에 필요한 Apple의 D3DMetal은 Apple 사용권에 동의하면 받아요. MetalFX, 레이 트레이싱, Metal 4는 꺼진 채 시작해요. 무한대로는 아직 아무것도 확인하지 못했어요
 - 같은 일을 하는 터미널 명령 `anantactl`
 
 ## 게임 정보를 알게 되면 채울 곳
@@ -25,7 +26,7 @@ Windows용 무한대(ANANTA)를 Apple Silicon 맥에서 Wine으로 켜기 위한
 지금까지 찾은 값, 안티치트 조사, 출시 날 확인할 것은 [docs/GAME-FACTS.ko.md](docs/GAME-FACTS.ko.md)에 있어요.
 
 ## 아직 없는 것
-D3DMetal(DX12), 충돌 진단, 플레이 시간, 디스코드 "플레이 중" 표시는 없어요. 뒤의 둘은 게임 실행 파일 이름을 알아야 만들 수 있어요. 실버팰리스 런처에서 필요한 것만 나중에 옮기면 돼요.
+충돌 진단, 플레이 시간, 디스코드 "플레이 중" 표시는 없어요. 뒤의 둘은 게임 실행 파일 이름을 알아야 만들 수 있어요. 실버팰리스 런처에서 필요한 것만 나중에 옮기면 돼요.
 
 ## 구조
 - `Sources/AnantaCore` 실제 일을 하는 코드. 시작점은 `Launcher.swift`
@@ -34,6 +35,10 @@ D3DMetal(DX12), 충돌 진단, 플레이 시간, 디스코드 "플레이 중" �
 - `Tests` 가짜 Wine으로 도는 테스트
 
 데이터는 `~/Library/Application Support/Ananta Launcher`에 따로 둬서 실버팰리스 런처와 섞이지 않아요. `ANANTA_HOME`으로 바꿀 수 있어요.
+
+## 들어 있는 다른 것
+- [실버 와인](https://github.com/SELCORE/silver-wine)과 [DXMT](https://github.com/3Shain/dxmt)
+- D3DMetal은 Apple의 Game Porting Toolkit에 든 파일이에요. 고치지 않고 무료로 나누고, Apple 사용권을 받기 전에 보여 주고 파일 옆에 같이 둬요. 상업적으로는 쓸 수 없어요
 
 ## 빌드
 ```

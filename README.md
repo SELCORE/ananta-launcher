@@ -1,0 +1,40 @@
+# Ananta Launcher
+
+[한국어](README.ko.md)
+
+unofficial mac launcher for ANANTA (apple silicon), runs the windows version with wine. not affiliated with netease games or naked rain.
+
+**the game isn't out yet (january 15, 2027), so nobody knows if it runs.** this is the base: everything around the game works, the game itself is untested.
+
+## install
+
+grab `AnantaLauncher.dmg` from [releases](https://github.com/SELCORE/ananta-launcher/releases) and drag the app to Applications. it isn't notarized by apple, so the first start gets blocked: go to System Settings > Privacy & Security and hit "Open Anyway". needs macOS 14+ and Rosetta 2.
+
+## what it does
+
+- downloads silver wine sp17 (checksum checked), swaps it safely, recovers if it gets interrupted
+- makes the windows environment, redoes a half-made one
+- installs the official pc installer you pick, starts and stops the official launcher
+- tells you which anti-cheat came with the game, by file name. it only looks
+- 16 languages, the same ones as the game
+- background video comes from the official site on first start, it's not in this repo
+
+## what it doesn't do
+
+it doesn't change game files, doesn't turn off, trick or hide from the anti-cheat, and doesn't touch your login. the publisher doesn't support macs, so your account could still get banned. use one you can lose.
+
+## build
+
+```
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+swift test
+./build-app.sh
+./package.sh
+```
+
+- `Sources/AnantaCore` does the work, start at `Launcher.swift`. everything about the game is in `GameProfile.swift`, unknown values stay empty
+- `Sources/AnantaLauncher` is the app, `Sources/anantactl` the same thing for the terminal
+- `Tests` run against a fake wine
+- what's known about the game and its anti-cheat: [docs/GAME-FACTS.ko.md](docs/GAME-FACTS.ko.md) (korean)
+
+data lives in `~/Library/Application Support/Ananta Launcher`, `ANANTA_HOME` moves it.

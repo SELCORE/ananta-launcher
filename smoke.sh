@@ -1,6 +1,6 @@
 #!/bin/bash
 # ./smoke.sh [app] -> starts the built app 40 times with its own data folder, without bringing it to the front, and fails when
-# one start ends by itself. Everything else can pass while the app crashes at its start, and not every time: 0.3.0 did in one
+# one start ends by itself. Everything else can pass while the app crashes at its start, and not every time: an early build did in one
 # of five at times, in the first second, once the video was there.
 set -euo pipefail
 cd "$(dirname "$0")"

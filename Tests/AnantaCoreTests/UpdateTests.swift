@@ -78,7 +78,7 @@ final class UpdateTests: XCTestCase {
         try await update.finish(.previous, pid: nil, reopen: false, starter: starter(opened, works: []))
         XCTAssertEqual([update.current, update.previousVersion], ["1.0", "1.1"])
         XCTAssertEqual(opened.count, 1)
-        XCTAssertNil(update.confirmStart())
+        XCTAssertNil(update.takeProblem())
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: update.app.deletingLastPathComponent().path), ["Ananta Launcher.app"], "nothing is left lying around")
     }
 
@@ -89,8 +89,19 @@ final class UpdateTests: XCTestCase {
         try await update.finish(.prepared, pid: nil, reopen: true, starter: starter(opened, works: ["1.0"]))
         XCTAssertEqual([update.current, update.previousVersion, update.badVersion], ["1.0", nil, "1.1"])
         XCTAssertEqual(opened.count, 3, "two tries and the old one")
-        XCTAssertTrue(update.confirmStart()?.contains("되돌렸어요") == true)
-        XCTAssertNil(update.confirmStart(), "told once")
+        XCTAssertTrue(update.takeProblem()?.contains("되돌렸어요") == true)
+        XCTAssertNil(update.takeProblem(), "told once")
+    }
+
+    func testAnAppThatCrashesSoonIsTakenBack() async throws {
+        try app("1.0", at: update.app)
+        try await prepare("1.1")
+        let asked = Opened()   // runs at the first two looks after each start, then it is gone
+        let crashes = AppUpdate.Starter(open: { _ in asked.count = 0 }, isRunning: { _ in asked.count += 1; return asked.count > 1 && asked.count < 4 }, patience: 20)
+        let start = ContinuousClock.now
+        try await update.finish(.prepared, pid: nil, reopen: true, starter: crashes)
+        XCTAssertEqual([update.current, update.badVersion], ["1.0", "1.1"])
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(15), "no need to wait out the patience")
     }
 
     func testBadFilesChangeNothing() async throws {

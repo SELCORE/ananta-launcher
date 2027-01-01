@@ -9,6 +9,7 @@ struct MainView: View {
     @State var showNews = false
     @AppStorage("newsSeen") private var newsSeen = ""
     @AppStorage("heroVideo") private var moving = true
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let size = CGSize(width: 960, height: 540)
@@ -45,7 +46,7 @@ struct MainView: View {
         .environment(\.layoutDirection, .leftToRight)   // the picture stays as it is; only the texts turn around
         .preferredColorScheme(.dark)
         .focusEffectDisabled()
-        .onAppear { model.start() }
+        .onAppear { model.openWindow = { openWindow(id: "main") }; model.start() }
         .task { await model.loadHero() }
     }
 

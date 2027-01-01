@@ -177,9 +177,13 @@ public struct AppUpdate: Sendable {
     private func starts(_ starter: Starter) async -> Bool {
         starter.open(app)
         let end = ContinuousClock.now + .seconds(starter.patience)
+        var seen = false
         while ContinuousClock.now < end {
             if !unconfirmed.exists { return true }
-            try? await Task.sleep(for: .milliseconds(100))
+            let running = starter.isRunning(app)
+            if seen, !running { try? await Task.sleep(for: .milliseconds(300)); return !unconfirmed.exists }   // came and went
+            seen = seen || running
+            try? await Task.sleep(for: .milliseconds(250))
         }
         return !unconfirmed.exists || starter.isRunning(app)   // slow, but alive
     }
@@ -200,9 +204,10 @@ public struct AppUpdate: Sendable {
         do { try fm.moveItem(at: stage, to: previous) } catch { try? fm.removeItem(at: stage) }
     }
 
-    /// Called by the app as soon as it runs. Answers what went wrong with the last update, once.
-    public func confirmStart() -> String? {
-        try? fm.removeItem(at: unconfirmed)
+    /// Called by the app once it has run for a while, or when the user quits it.
+    public func confirmStart() { try? fm.removeItem(at: unconfirmed) }
+    /// What went wrong with the last update, once.
+    public func takeProblem() -> String? {
         defer { try? fm.removeItem(at: problem) }
         return try? String(contentsOf: problem, encoding: .utf8)
     }

@@ -2,7 +2,7 @@
 # ./build-app.sh -> build/app.noindex/Ananta Launcher.app   (.noindex keeps build copies out of Spotlight)
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-0.3.0}"
+VERSION="${VERSION:-0.3.1}"
 APP="build/app.noindex/Ananta Launcher.app"
 swift build -c release --arch arm64 ${JOBS:+-j "$JOBS"}
 BIN="$(swift build -c release --arch arm64 --show-bin-path)"

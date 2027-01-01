@@ -32,6 +32,7 @@ it doesn't change game files, doesn't turn off, trick or hide from the anti-chea
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./build-app.sh
+./smoke.sh   # opens the app 40 times, run it before a release
 ./package.sh
 ```
 

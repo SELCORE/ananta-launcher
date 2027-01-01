@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 
 @main
 struct AnantaLauncherApp: App {
-    @StateObject private var model = Model()
+    /// Not observed here: only the views follow it. A scene that depends on it is redone with every change.
+    private let model = Model()
     @NSApplicationDelegateAdaptor private var delegate: Delegate
 
     init() {
@@ -15,7 +16,6 @@ struct AnantaLauncherApp: App {
         Window("Ananta Launcher", id: "main") { MainView(model: model) }
             .windowResizability(.contentSize)
             .windowStyle(.hiddenTitleBar)
-        MenuBarExtra("Ananta Launcher", systemImage: "infinity", isInserted: $model.settings.menuBar) { MenuBar(model: model) }
     }
 }
 
@@ -26,17 +26,43 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 }
 
-struct MenuBar: View {
-    @ObservedObject var model: Model
-    @Environment(\.openWindow) private var openWindow
+/// The icon in the menu bar. AppKit's own: MenuBarExtra makes the scenes depend on the model, and SwiftUI then updated them in
+/// an endless loop until the app crashed.
+@MainActor
+final class MenuBarIcon: NSObject, NSMenuDelegate {
+    private unowned let model: Model
+    private var item: NSStatusItem?
+    init(_ model: Model) { self.model = model }
 
-    var body: some View {
-        if model.status?.wineRunning == true { Button(tr("끄기")) { model.stop() }.disabled(model.work != nil) }
-        else { Button(tr("게임 시작")) { model.play() }.disabled(model.work != nil || model.status?.next != .play) }
-        Button(tr("런처 열기")) { openWindow(id: "main"); NSApp.activate() }
-        Divider()
-        Button(tr("런처 종료")) { NSApp.terminate(nil) }
+    func show(_ on: Bool) {
+        if on, item == nil {
+            let new = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            new.button?.image = NSImage(systemSymbolName: "infinity", accessibilityDescription: "Ananta Launcher")
+            new.menu = NSMenu()
+            new.menu?.autoenablesItems = false
+            new.menu?.delegate = self
+            item = new
+        } else if !on, let old = item { NSStatusBar.system.removeStatusItem(old); item = nil }
     }
+
+    /// Made anew each time it opens, so it always shows how things are.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func add(_ title: String, _ action: Selector, _ enabled: Bool = true) {
+            let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            entry.target = self
+            entry.isEnabled = enabled
+        }
+        if model.status?.wineRunning == true { add(tr("끄기"), #selector(stop), model.work == nil) }
+        else { add(tr("게임 시작"), #selector(play), model.work == nil && model.status?.next == .play) }
+        add(tr("런처 열기"), #selector(open))
+        menu.addItem(.separator())
+        add(tr("런처 종료"), #selector(quit))
+    }
+    @objc private func play() { model.play() }
+    @objc private func stop() { model.stop() }
+    @objc private func open() { model.openWindow?(); NSApp.activate() }
+    @objc private func quit() { NSApp.terminate(nil) }
 }
 
 @MainActor
@@ -46,7 +72,7 @@ final class Model: ObservableObject {
     @Published var fraction: Double?
     @Published var error: String?
     /// `tr` reads the language from `Language.current`; this keeps it in step, and the screens are drawn again with the setting.
-    @Published var settings = AnantaCore.Settings() { willSet { Language.current = newValue.language ?? .system() } }
+    @Published var settings = AnantaCore.Settings() { willSet { Language.current = newValue.language ?? .system() } didSet { menuBarIcon.show(settings.menuBar) } }
     @Published var hero: Hero?
     @Published var antiCheats: [AntiCheat] = []
     @Published var daysLeft: Int?
@@ -56,6 +82,9 @@ final class Model: ObservableObject {
     @Published var notice: String?
     let launcher = Launcher()
     let update: AppUpdate
+    private lazy var menuBarIcon = MenuBarIcon(self)
+    /// Brings the window back after it was closed.
+    var openWindow: (() -> Void)?
     private var found: AppUpdate.Release?
     private var replacing = false
     private var started = false
@@ -77,13 +106,19 @@ final class Model: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        menuBarIcon.show(settings.menuBar)
         Task { await watch() }
         Task { await lookAround() }
     }
     private func lookAround() async {
-        if let problem = update.confirmStart() { error = problem }
+        if let problem = update.takeProblem() { error = problem }
+        Task {   // a version that crashes right after its start must not count as good
+            try? await Task.sleep(for: .seconds(8))
+            update.confirmStart()
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
+                self.update.confirmStart()
                 guard !self.replacing, self.settings.autoUpdate, self.update.preparedVersion != nil else { return }
                 try? self.update.startHelper(.prepared, pid: getpid(), reopen: false)
             }

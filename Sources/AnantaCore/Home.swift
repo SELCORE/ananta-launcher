@@ -18,6 +18,12 @@ public struct Home: Sendable {
     public var driveC: URL { prefix.appending(path: "drive_c", directoryHint: .isDirectory) }
     public var cache: URL { root.appending(path: "cache", directoryHint: .isDirectory) }
     public var logs: URL { root.appending(path: "logs", directoryHint: .isDirectory) }
+    /// Free space where the data is, with what macOS clears when it is needed.
+    var freeBytes: Int64? {
+        var folder = root
+        while !folder.exists, folder.pathComponents.count > 1 { folder.deleteLastPathComponent() }
+        return (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
     var lock: URL { root.appending(path: ".lock") }
 
     func make(_ folder: URL) throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }

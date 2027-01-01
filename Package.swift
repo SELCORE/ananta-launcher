@@ -9,7 +9,7 @@ let package = Package(
         .executable(name: "anantactl", targets: ["anantactl"]),
     ],
     targets: [
-        .target(name: "AnantaCore"),
+        .target(name: "AnantaCore", swiftSettings: [.enableUpcomingFeature("BareSlashRegexLiterals")]),
         .executableTarget(name: "anantactl", dependencies: ["AnantaCore"]),
         .executableTarget(name: "AnantaLauncher", dependencies: ["AnantaCore"]),
         .testTarget(name: "AnantaCoreTests", dependencies: ["AnantaCore"]),

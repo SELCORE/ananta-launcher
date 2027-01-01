@@ -16,6 +16,7 @@ Baixe `AnantaLauncher.dmg` em [Releases](https://github.com/SELCORE/ananta-launc
 - Executa o instalador oficial para PC que você escolher, e abre e encerra o launcher oficial.
 - Mostra qual anti-cheat vem com o jogo, pelo nome dos arquivos. Ele só olha.
 - Ajustes para Retina, HUD do Metal, limite de quadros, tela cheia, teclas, argumentos de inicialização e registros.
+- Baixa as novas versões sozinho e volta à anterior se a nova não abrir. Também mostra as notícias do site oficial.
 - 16 idiomas, os mesmos do jogo.
 - O vídeo de fundo é baixado do site oficial na primeira abertura. Ele não está neste repositório.
 

@@ -8,6 +8,12 @@ public struct Settings: Codable, Equatable, Sendable {
     /// nil: the Mac's language.
     public var language: Language?
     public var hideOnPlay = false
+    /// An icon in the menu bar to start and stop from.
+    public var menuBar = false
+    /// Looks for new versions of the launcher, gets them, and puts them in place when the app quits.
+    public var autoUpdate = true
+    /// The display stays on while the official launcher or the game runs.
+    public var keepAwake = false
 
     public var metalHUD = false
     /// Every pixel of the screen: sharper and slower.
@@ -25,6 +31,9 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Errors of Wine and the kernel functions it lacks, in logs/play.log.
     public var wineLog = false
 
+    /// More environment variables for Wine: NAME=value, with spaces between them.
+    public var variables = ""
+
     public init() {}
 
     /// A key that is missing or makes no sense keeps its default, so versions can add and change settings.
@@ -35,6 +44,10 @@ public struct Settings: Codable, Equatable, Sendable {
         language = (try? c.decodeIfPresent(String.self, forKey: .language)).flatMap { $0 }.flatMap(Language.init)
         read(.launchArguments, &launchArguments)
         read(.hideOnPlay, &hideOnPlay)
+        read(.menuBar, &menuBar)
+        read(.autoUpdate, &autoUpdate)
+        read(.keepAwake, &keepAwake)
+        read(.variables, &variables)
         read(.metalHUD, &metalHUD)
         read(.retina, &retina)
         read(.hiddenFPS, &hiddenFPS)
@@ -57,16 +70,17 @@ public struct Settings: Codable, Equatable, Sendable {
     /// The arguments as one line to edit. An argument with a space is in double quotes.
     public var argumentLine: String {
         get { launchArguments.map { $0.contains(" ") || $0.isEmpty ? "\"\($0)\"" : $0 }.joined(separator: " ") }
-        set {
-            var words: [String] = [], word = "", started = false, quoted = false
-            for c in newValue {
-                if c == "\"" { quoted.toggle(); started = true }
-                else if c.isWhitespace, !quoted { if started { words.append(word); word = ""; started = false } }
-                else { word.append(c); started = true }
-            }
-            if started { words.append(word) }
-            launchArguments = words
+        set { launchArguments = Self.words(newValue) }
+    }
+    static func words(_ line: String) -> [String] {
+        var words: [String] = [], word = "", started = false, quoted = false
+        for c in line {
+            if c == "\"" { quoted.toggle(); started = true }
+            else if c.isWhitespace, !quoted { if started { words.append(word); word = ""; started = false } }
+            else { word.append(c); started = true }
         }
+        if started { words.append(word) }
+        return words
     }
 
     public static func load(_ home: Home) throws -> Settings {

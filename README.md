@@ -16,6 +16,8 @@ grab `AnantaLauncher.dmg` from [releases](https://github.com/SELCORE/ananta-laun
 - makes the windows environment, redoes a half-made one
 - installs the official pc installer you pick, starts and stops the official launcher
 - tells you which anti-cheat came with the game, by file name. it only looks
+- updates itself when you quit it, and goes back if the new version doesn't start. you can go back yourself too
+- official news, menu bar icon, reinstall or go back to the previous wine, problem report (a local zip, nothing gets sent)
 - settings for retina, metal hud, frame limits, full screen, keys, launch arguments and logs
 - 16 languages, the same ones as the game
 - background video comes from the official site on first start, it's not in this repo
@@ -35,7 +37,9 @@ swift test
 
 - `Sources/AnantaCore` does the work, start at `Launcher.swift`. everything about the game is in `GameProfile.swift`, unknown values stay empty
 - `Sources/AnantaLauncher` is the app, `Sources/anantactl` the same thing for the terminal
-- `Tests` run against a fake wine
+- `AppUpdate.swift` only takes `AnantaLauncher.zip` from a release here, with the checksum github shows for it
+- the icon is drawn by `Icon/draw.swift`
+- `Tests` run against a fake wine and fake apps
 - what's known about the game and its anti-cheat: [docs/GAME-FACTS.ko.md](docs/GAME-FACTS.ko.md) (korean)
 
 data lives in `~/Library/Application Support/Ananta Launcher`, `ANANTA_HOME` moves it.

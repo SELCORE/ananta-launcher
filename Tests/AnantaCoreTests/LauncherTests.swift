@@ -101,6 +101,61 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(odd.retina)
     }
 
+    func testWineCanBeReinstalledAndChangedBack() async throws {
+        let (one, a1) = try fakeWine(), (two, a2) = try fakeWine(name: "two")
+        try await Launcher(home: home, release: one).setUp(archive: a1, progress: quiet)
+        let l = Launcher(home: home, release: two)
+        XCTAssertTrue(l.wineIsOutdated)
+        XCTAssertNil(l.previousWine)
+        await assertFails("이전 Wine") { try await l.usePreviousWine() }
+        try await l.reinstallWine(archive: a2, progress: quiet)
+        XCTAssertEqual([try l.status().wine, l.previousWine], ["two", "one"])
+        try fm.removeItem(at: home.wine.appending(path: "bin/wineserver"))   // broken: reinstalling keeps the good previous one
+        try await l.reinstallWine(archive: a2, progress: quiet)
+        XCTAssertEqual([try l.status().wine, l.previousWine], ["two", "one"])
+        try await l.usePreviousWine()
+        XCTAssertEqual([try l.status().wine, l.previousWine], ["one", "two"])
+    }
+
+    func testOwnVariablesCannotOpenTheBypass() {
+        var s = Settings()
+        s.variables = "DXMT_LOG_LEVEL=info WINE_SILVER_TPSHELL=1 WINEPREFIX=/x DYLD_INSERT_LIBRARIES=/y \"A=b c\" odd =z WINEDEBUG=+seh"
+        let env = WineRuntime(home).environment(s, base: [:])
+        XCTAssertEqual([env["DXMT_LOG_LEVEL"], env["A"], env["WINEDEBUG"]], ["info", "b c", "+seh"])
+        XCTAssertEqual([env["WINE_SILVER_TPSHELL"], env["WINEPREFIX"], env["DYLD_INSERT_LIBRARIES"]], ["0", home.prefix.path, nil])
+    }
+
+    func testNewsPage() {
+        let page = """
+        <nav><a href="https://x.com/a">no</a></nav>
+          <a href="https://www.anantagame.com/kr/news/official/20261228/1_2.html" target="_blank" class="news-item">
+            <div><span class="l50-tag">뉴스</span>  <div class="news-title">이벤트 &amp; 발표</div>
+            <div class="news-desc"><무한대 ANANTA> 모집<br> 시작!</div></div></a>
+          <a href="https://tieba.example/p/1" target="_blank" class="news-item"><div class="news-title">b</div></a>
+          <a href="javascript:alert(1)" class="news-item"><div class="news-title">c</div></a>
+        """
+        let items = NewsItem.parse(page)
+        XCTAssertEqual(items.map(\.title), ["이벤트 & 발표", "b"])
+        XCTAssertEqual(items.first?.text, "<무한대 ANANTA> 모집 시작!")
+        XCTAssertEqual([items.first?.day?.year, items.first?.day?.month, items.first?.day?.day, items.last?.day?.year], [2026, 12, 28, nil])
+        XCTAssertTrue(NewsItem.parse("<html>maintenance</html>").isEmpty)
+    }
+
+    func testReportHoldsNothingPrivate() async throws {
+        let text = "/Users/kim/x C:\\users\\kim\\y mail kim.a@example.com token=abc123 \"session\": \"q1w2\" err:module fine \(String(repeating: "Ab3", count: 20))"
+        let clean = Launcher.scrub(text, user: "kim", folder: "/Users/kim")
+        for part in ["kim", "example.com", "abc123", "q1w2", "Ab3Ab3"] { XCTAssertFalse(clean.contains(part), "\(part) in \(clean)") }
+        XCTAssertTrue(clean.contains("err:module fine"))
+        try home.make(home.logs)
+        try "line".write(to: home.logs.appending(path: "play.log"), atomically: true, encoding: .utf8)
+        let zip = try await Launcher(home: home).report(version: "1")
+        let list = Process(), pipe = Pipe()
+        list.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); list.arguments = ["-l", zip.path]; list.standardOutput = pipe
+        try list.run()
+        let names = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        XCTAssertTrue(names.contains("info.txt") && names.contains("play.log"))
+    }
+
     func testKnownLauncherNameIsFound() async throws {
         let (release, archive) = try fakeWine()
         let l = Launcher(home: home, profile: GameProfile(name: "x", launcherExecutables: ["official.EXE"]), release: release)

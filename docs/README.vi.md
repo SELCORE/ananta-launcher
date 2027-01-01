@@ -16,6 +16,7 @@ Tải `AnantaLauncher.dmg` từ [Releases](https://github.com/SELCORE/ananta-lau
 - Chạy tệp cài đặt PC chính thức bạn chọn, mở và tắt launcher chính thức.
 - Cho biết game đi kèm hệ thống chống gian lận nào dựa trên tên tệp. Chỉ xem, không can thiệp.
 - Cài đặt Retina, Metal HUD, giới hạn khung hình, toàn màn hình, phím, tham số khởi động và nhật ký.
+- Tự tải phiên bản mới và quay lại bản cũ nếu bản mới không mở được. Cũng hiển thị tin tức từ trang chính thức.
 - 16 ngôn ngữ, giống như trong game.
 - Video nền được tải từ trang chính thức ở lần mở đầu tiên, không nằm trong kho mã này.
 

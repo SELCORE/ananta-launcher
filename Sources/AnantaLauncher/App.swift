@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct AnantaLauncherApp: App {
     @StateObject private var model = Model()
+    @NSApplicationDelegateAdaptor private var delegate: Delegate
 
     init() {
         // ANANTA_SNAPSHOT=<folder>: draws the screens into pictures without opening a window, and ends
@@ -14,6 +15,27 @@ struct AnantaLauncherApp: App {
         Window("Ananta Launcher", id: "main") { MainView(model: model) }
             .windowResizability(.contentSize)
             .windowStyle(.hiddenTitleBar)
+        MenuBarExtra("Ananta Launcher", systemImage: "infinity", isInserted: $model.settings.menuBar) { MenuBar(model: model) }
+    }
+}
+
+final class Delegate: NSObject, NSApplicationDelegate {
+    /// With the icon in the menu bar the app goes on without its window.
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool {
+        (try? AnantaCore.Settings.load(.standard()).menuBar) != true
+    }
+}
+
+struct MenuBar: View {
+    @ObservedObject var model: Model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if model.status?.wineRunning == true { Button(tr("끄기")) { model.stop() }.disabled(model.work != nil) }
+        else { Button(tr("게임 시작")) { model.play() }.disabled(model.work != nil || model.status?.next != .play) }
+        Button(tr("런처 열기")) { openWindow(id: "main"); NSApp.activate() }
+        Divider()
+        Button(tr("런처 종료")) { NSApp.terminate(nil) }
     }
 }
 
@@ -28,9 +50,20 @@ final class Model: ObservableObject {
     @Published var hero: Hero?
     @Published var antiCheats: [AntiCheat] = []
     @Published var daysLeft: Int?
+    /// A new version that is downloaded and checked, or only found when getting it by itself is off.
+    @Published var newVersion: String?
+    @Published var news: [NewsItem] = []
+    @Published var notice: String?
     let launcher = Launcher()
+    let update: AppUpdate
+    private var found: AppUpdate.Release?
+    private var replacing = false
+    private var started = false
+    private var awake: NSObjectProtocol?
+    private var newsLanguage: Language?
 
     init() {
+        update = AppUpdate(home: launcher.home, app: Bundle.main.bundleURL)
         do {
             let loaded = try AnantaCore.Settings.load(launcher.home)
             settings = loaded
@@ -38,12 +71,76 @@ final class Model: ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
 
+    // MARK: - New versions and news
+
+    /// Once the window is there. A problem of the last update is told here.
+    func start() {
+        guard !started else { return }
+        started = true
+        Task { await watch() }
+        Task { await lookAround() }
+    }
+    private func lookAround() async {
+        if let problem = update.confirmStart() { error = problem }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard !self.replacing, self.settings.autoUpdate, self.update.preparedVersion != nil else { return }
+                try? self.update.startHelper(.prepared, pid: getpid(), reopen: false)
+            }
+        }
+        while !Task.isCancelled {
+            if settings.autoUpdate { await lookForUpdate() }
+            await loadNews()
+            try? await Task.sleep(for: .seconds(6 * 3600))
+        }
+    }
+    /// By itself it stays quiet about problems: no internet is nothing to bother anybody with.
+    private func lookForUpdate() async {
+        let update = update
+        guard let release = try? await update.check(), release.version != update.badVersion else { return }
+        found = release
+        if (try? await Task.detached(priority: .utility) { try await update.prepare(release) { _, _ in } }.value) != nil { newVersion = release.version }
+    }
+    func checkForUpdate() {
+        let update = update
+        notice = nil
+        perform(tr("새 버전 확인")) { _, progress in
+            let release = try await update.check()
+            await MainActor.run { self.found = release; self.newVersion = release?.version; if release == nil { self.notice = tr("최신 버전이에요") } }
+            if let release { try await update.prepare(release, progress: progress) }
+        }
+    }
+    /// Ends the app; the helper puts the other version in place and opens it.
+    func replaceApp(with source: AppUpdate.Source) {
+        let update = update, release = found
+        perform(tr("런처를 바꾸는 중")) { _, progress in
+            if source == .prepared, let release { try await update.prepare(release, progress: progress) }
+            try await MainActor.run {
+                // going back would be undone at once otherwise
+                if source == .previous { self.settings.autoUpdate = false; self.saveSettings() }
+                try update.startHelper(source, pid: getpid(), reopen: true)
+                self.replacing = true
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    func loadNews() async {
+        let language = Language.current
+        if newsLanguage != language { news = [] }   // not the other language's
+        if let items = await launcher.news(in: language), language == .current { news = items; newsLanguage = language }
+    }
+    func loadNewsIfNeeded() async { if newsLanguage != .current { await loadNews() } }
+
     func refresh() async {
         let launcher = launcher
         do {
             let new = try await Task.detached { try launcher.status() }.value
             let changed = new.officialLauncher != status?.officialLauncher || new.wineRunning != status?.wineRunning
             if new != status { status = new }
+            let wanted = new.wineRunning && settings.keepAwake
+            if wanted, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "the game runs") }
+            if !wanted, let token = awake { ProcessInfo.processInfo.endActivity(token); awake = nil }
             let days = launcher.profile.daysUntilRelease()
             if days != daysLeft { daysLeft = days }
             // the official launcher brings the game while it runs: look again when it came, started or ended
@@ -68,9 +165,18 @@ final class Model: ObservableObject {
             settings = (try? AnantaCore.Settings.load(launcher.home)) ?? settings
             await refresh()
             work = nil
+            if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }   // one hop in the Dock: done
         }
     }
 
+    func reinstallWine() { perform(tr("게임 실행 도구 받기")) { try await $0.reinstallWine(progress: $1) } }
+    func usePreviousWine() { perform(tr("이전 Wine으로 바꾸는 중")) { l, _ in try await l.usePreviousWine() } }
+    func makeReport() {
+        perform(tr("문제 보고 파일 만드는 중")) { [version = update.current ?? "-"] l, _ in
+            let file = try await l.report(version: version)
+            await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        }
+    }
     func setUp() { perform(tr("준비하는 중")) { try await $0.setUp(progress: $1) } }
     func play() {
         perform(tr("공식 런처를 켜는 중")) { l, _ in

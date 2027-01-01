@@ -15,29 +15,14 @@ struct SettingsPanel: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "gearshape.fill").font(.system(size: 14))
-                Text(tr("설정")).font(.system(size: 15, weight: .bold))
-                Spacer()
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .light)).frame(width: 28, height: 28).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel(tr("닫기"))
-            }
-            .padding(.leading, 18).padding(.trailing, 12).frame(height: 48)
+        Panel(title: tr("설정"), icon: "gearshape.fill", close: close) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 4) { ForEach(Tab.allCases, id: \.self, content: side) }.frame(width: 150)
                 VStack(alignment: .leading, spacing: 0) { content }
                     .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .frame(maxWidth: .infinity, alignment: .top)
             }
-            .padding(.horizontal, 12)
-            Spacer(minLength: 0)
         }
-        .font(.system(size: 13))
-        .environment(\.layoutDirection, Language.current.rightToLeft ? .rightToLeft : .leftToRight)
-        .frame(width: 700, height: 360)
-        .background(Ink.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .onChange(of: model.settings) { model.saveSettings() }
     }
 
@@ -68,7 +53,17 @@ struct SettingsPanel: View {
             line
             row(tr("게임을 켜면 런처 숨기기")) { toggle($model.settings.hideOnPlay) }
             line
-            row(tr("버전")) { value(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-") }
+            row(tr("메뉴 막대에 아이콘 보이기")) { toggle($model.settings.menuBar) }
+            line
+            row(tr("런처 자동 업데이트")) { toggle($model.settings.autoUpdate) }
+            line
+            row(tr("버전")) {
+                value([model.update.current ?? "-", model.newVersion == nil ? model.notice : nil].compactMap { $0 }.joined(separator: " · "))
+                if let old = model.update.previousVersion { Button(tr("v%1로 되돌리기", old)) { model.replaceApp(with: .previous) } }
+                if let new = model.newVersion { Button(tr("v%1로 업데이트", new)) { model.replaceApp(with: .prepared) } }
+                else { Button(tr("지금 확인")) { model.checkForUpdate() } }
+            }
+            .disabled(model.work != nil)
         case .graphics:
             row(tr("Retina 해상도 (선명하지만 더 무거워요)")) { toggle($model.settings.retina) }
             line
@@ -79,6 +74,8 @@ struct SettingsPanel: View {
             row(tr("DX11 프레임 제한")) { picker($model.settings.maxFPS, Settings.maxFPSChoices, fps) }
             line
             row(tr("맥 전체 화면 쓰기 (새 데스크톱에서)")) { toggle($model.settings.fullScreenSpace) }
+            line
+            row(tr("게임 중에는 화면 끄지 않기")) { toggle($model.settings.keepAwake) }
             note(tr("바꾼 설정은 다음에 켤 때부터 적용돼요."))
         case .input:
             row(tr("왼쪽 Command 키를 Ctrl로 쓰기")) { toggle($model.settings.leftCommandIsControl) }
@@ -100,7 +97,17 @@ struct SettingsPanel: View {
             }
             note(tr("이 런처는 안티치트를 끄거나 속이지 않아요. 게임사가 맥을 지원하지 않아서 계정이 제재될 수 있어요. 같은 넷이즈의 마블 라이벌즈도 2025년 1월에 맥 사용자를 정지했다가 풀어 준 적이 있어요."))
         case .advanced:
-            row("Wine") { value(model.status?.wine ?? tr("아직 없어요")) }
+            row("Wine") {
+                value(model.status?.wine.map { $0.components(separatedBy: "-").last ?? $0 } ?? tr("아직 없어요")).help(model.status?.wine ?? "")
+                if model.launcher.previousWine != nil { Button(tr("이전 Wine으로")) { model.usePreviousWine() } }
+                if model.status?.wine != nil { Button(model.launcher.wineIsOutdated ? tr("Wine 업데이트") : tr("다시 설치")) { model.reinstallWine() } }
+            }
+            .disabled(model.work != nil || model.status?.wineRunning == true)
+            line
+            row(tr("환경 변수")) {
+                TextField("", text: $model.settings.variables, prompt: Text(verbatim: "NAME=value")).textFieldStyle(.roundedBorder).frame(width: 240)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
             line
             row(tr("자세한 Wine 기록 (문제를 찾을 때만)")) { toggle($model.settings.wineLog) }
             line
@@ -108,6 +115,8 @@ struct SettingsPanel: View {
                 Button(tr("로그 폴더")) { model.open(model.launcher.home.logs) }
                 Button(tr("Finder에서 보기")) { model.open(model.launcher.home.root) }
             }
+            line
+            row(tr("문제 보고")) { Button(tr("파일 만들기")) { model.makeReport() }.disabled(model.work != nil) }
             line
             row(tr("설정")) { Button(tr("기본값으로 되돌리기")) { model.settings = model.settings.withDefaults; moving = true } }
         }

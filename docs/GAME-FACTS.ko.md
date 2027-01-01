@@ -12,7 +12,7 @@
 | 공식 맥 버전 | 없음. App Store 지원 기기에 맥이 없음 | App Store 정보 (id 6776533126) |
 | PC 설치 파일, 공식 런처, 설치 폴더, 실행 파일 이름 | 아직 안 나옴 | 공식 사이트에서 못 찾음 |
 | 엔진 | Unity | [위키백과](https://en.wikipedia.org/wiki/Ananta_(video_game)). 공식 확인은 아님 |
-| DirectX 버전 | 모름 | DX12면 D3DMetal이 필요해요 |
+| DirectX 버전 | 모름 | DX12면 D3DMetal이 필요해요. 중국 공식 사이트 2026-08-27 소식에 DLSS 4.5를 지원한다고 나와요 |
 | 안티치트 | **모름** | 공식 발표를 못 찾음. Steam 페이지에도 표시 없음 |
 
 ## 안티치트

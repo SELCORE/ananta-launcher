@@ -22,8 +22,17 @@ struct WineRuntime {
     var wine: URL { home.wine.appending(path: "bin/wine") }
     var server: URL { home.wine.appending(path: "bin/wineserver") }
     var isReady: Bool { fm.isExecutableFile(atPath: wine.path) && fm.isExecutableFile(atPath: server.path) }
-    var installedName: String? {
-        isReady ? (try? String(contentsOf: nameFile, encoding: .utf8)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } : nil
+    var installedName: String? { isReady ? name(nameFile) : nil }
+    var previousName: String? { name(home.previousWine.appending(path: nameFile.lastPathComponent)) }
+    private func name(_ file: URL) -> String? {
+        (try? String(contentsOf: file, encoding: .utf8)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// The two change places in one step, so going back can be undone the same way.
+    func usePrevious() throws {
+        guard previousName != nil, isReady, renamex_np(home.previousWine.path, home.wine.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw LauncherError("되돌릴 이전 Wine이 없어요.")
+        }
     }
 
     /// Killed between the two renames of `install`: the old Wine is still there under its other name.
@@ -32,7 +41,7 @@ struct WineRuntime {
     }
 
     /// `archive`: a file that is already here. The checksum is checked either way, before anything is unpacked.
-    func install(_ release: WineRelease, archive: URL? = nil, progress: @escaping ProgressReport) async throws {
+    func install(_ release: WineRelease, archive: URL? = nil, keepPrevious: Bool = true, progress: @escaping ProgressReport) async throws {
         let file: URL
         if let archive { file = archive } else {
             file = home.cache.appending(path: release.url.lastPathComponent)
@@ -61,9 +70,14 @@ struct WineRuntime {
         try (release.name + "\n").write(to: unpacked.appending(path: ".ananta-runtime"), atomically: true, encoding: .utf8)
 
         try recover()
-        try? fm.removeItem(at: home.previousWine)
-        if home.wine.exists { try fm.moveItem(at: home.wine, to: home.previousWine) }
-        do { try fm.moveItem(at: unpacked, to: home.wine) } catch { try? recover(); throw error }
+        if !keepPrevious, home.wine.exists {   // the same Wine again: the broken copy isn't worth keeping, the one before it is
+            guard renamex_np(unpacked.path, home.wine.path, UInt32(RENAME_SWAP)) == 0 else { throw LauncherError("게임 실행 도구를 풀지 못했어요. 디스크 공간을 확인해 주세요.") }
+        } else {
+            try? fm.removeItem(at: home.previousWine)
+            if home.wine.exists { try fm.moveItem(at: home.wine, to: home.previousWine) }
+            do { try fm.moveItem(at: unpacked, to: home.wine) } catch { try? recover(); throw error }
+        }
+        if archive == nil { try? fm.removeItem(at: file) }   // 300 MB that nothing needs any more
     }
 
     func environment(_ settings: Settings, base: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
@@ -82,6 +96,13 @@ struct WineRuntime {
         env["WINE_SILVER_NATIVE_FULLSCREEN"] = settings.fullScreenSpace ? "1" : "0"
         // SDR only: DXMT calls an XDR screen HDR10, and games that draw HDR on it look washed out
         env["DXMT_CONFIG"] = "dxgi.forceSDR=True;" + (settings.maxFPS > 0 ? "d3d11.preferredMaxFrameRate=\(settings.maxFPS);" : "")
+        for word in Settings.words(settings.variables) {
+            guard let at = word.firstIndex(of: "="), at != word.startIndex else { continue }
+            let name = String(word[..<at])
+            if !Self.fixed.contains(name), !name.hasPrefix("DYLD_") { env[name] = String(word[word.index(after: at)...]) }
+        }
         return env
     }
+    /// Not for the user's own variables: where the data is, and the bypass that stays off.
+    private static let fixed: Set = ["WINEPREFIX", "WINE_SILVER_TPSHELL"]
 }

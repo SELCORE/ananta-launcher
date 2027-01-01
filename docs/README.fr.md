@@ -16,6 +16,7 @@ Téléchargez `AnantaLauncher.dmg` depuis [Releases](https://github.com/SELCORE/
 - Exécute l'installateur PC officiel que vous choisissez, démarre et arrête le lanceur officiel.
 - Indique quel anti-triche accompagne le jeu, d'après les noms de fichiers. Il ne fait que regarder.
 - Réglages pour Retina, le HUD Metal, la limite d'images, le plein écran, les touches, les arguments et les journaux.
+- Il récupère lui-même ses nouvelles versions et rétablit l'ancienne si la nouvelle ne démarre pas. Il affiche aussi les actualités du site officiel.
 - 16 langues, les mêmes que le jeu.
 - La vidéo de fond est téléchargée depuis le site officiel au premier lancement. Elle n'est pas dans ce dépôt.
 

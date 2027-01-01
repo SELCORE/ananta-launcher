@@ -58,12 +58,34 @@ public struct Launcher: Sendable {
         guard runtime.isReady, windows.isReady else { throw LauncherError("먼저 게임 실행 도구를 준비해 주세요.") }
     }
 
+    /// Wine unpacked, its archive, and the Windows environment, with room to spare.
+    private static let neededBytes: Int64 = 4 << 30
+
+    /// A launcher update can come with another Wine.
+    public var wineIsOutdated: Bool { runtime.installedName.map { $0 != release.name } ?? false }
+    /// The Wine from before the last change, to go back to.
+    public var previousWine: String? { runtime.previousName }
+
+    /// Downloads and unpacks Wine again. The Windows environment and the game stay.
+    public func reinstallWine(archive: URL? = nil, progress: @escaping ProgressReport) async throws {
+        try await home.changing {
+            try needStopped()
+            try await runtime.install(release, archive: archive, keepPrevious: wineIsOutdated, progress: progress)
+        }
+    }
+    public func usePreviousWine() async throws {
+        try await home.changing { try needStopped(); try runtime.usePrevious() }
+    }
+
     /// Wine and the Windows environment. Does only what is missing. `archive`: a Wine archive that is already on this Mac.
     public func setUp(archive: URL? = nil, progress: @escaping ProgressReport) async throws {
         try await home.changing {
             try needStopped()
             guard FileManager.default.fileExists(atPath: "/Library/Apple/usr/libexec/oah/libRosettaRuntime") else {
                 throw LauncherError("Rosetta 2가 필요해요. 터미널에서 실행해 주세요: softwareupdate --install-rosetta")
+            }
+            if let free = home.freeBytes, free < Self.neededBytes {
+                throw LauncherError("디스크 공간이 모자라요. %1GB 넘게 비워 주세요.", String(Self.neededBytes >> 30))
             }
             try runtime.recover()
             if runtime.installedName != release.name { try await runtime.install(release, archive: archive, progress: progress) }

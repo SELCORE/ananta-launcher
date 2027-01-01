@@ -6,6 +6,8 @@ import SwiftUI
 struct MainView: View {
     @ObservedObject var model: Model
     @State var showSettings = false
+    @State var showNews = false
+    @AppStorage("newsSeen") private var newsSeen = ""
     @AppStorage("heroVideo") private var moving = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -13,6 +15,7 @@ struct MainView: View {
     private static let barHeight: CGFloat = 46
     private var ready: Bool { model.status.map { $0.wine != nil && $0.prefixReady } ?? false }
     private var running: Bool { model.status?.wineRunning == true }
+    private var covered: Bool { showSettings || showNews }
     private var idle: Bool { model.work == nil && !running }
     private var direction: LayoutDirection { Language.current.rightToLeft ? .rightToLeft : .leftToRight }
     private var buttonsOnRight: Bool { NSApp?.userInterfaceLayoutDirection == .rightToLeft }
@@ -29,17 +32,20 @@ struct MainView: View {
             .frame(maxHeight: .infinity)
             .overlay(alignment: .bottom) { if let error = model.error { errorBar(error).environment(\.layoutDirection, direction) } }
         }
-        .disabled(showSettings)
+        .disabled(covered)
         .frame(width: Self.size.width, height: Self.size.height)
         .background { background }
-        .overlay { if showSettings { settingsOverlay } }
+        .overlay {
+            if showSettings { overlay(closeSettings) { SettingsPanel(model: model, moving: $moving, close: closeSettings) } }
+            if showNews { overlay(closeNews) { NewsPanel(model: model, page: local?.news, close: closeNews) } }
+        }
         .ignoresSafeArea()
         .frame(width: Self.size.width, height: Self.size.height - 28)   // the hidden title bar adds its 28 points again
         .foregroundStyle(.white)
         .environment(\.layoutDirection, .leftToRight)   // the picture stays as it is; only the texts turn around
         .preferredColorScheme(.dark)
         .focusEffectDisabled()
-        .task { await model.watch() }
+        .onAppear { model.start() }
         .task { await model.loadHero() }
     }
 
@@ -48,7 +54,7 @@ struct MainView: View {
             Backdrop()
             if let hero = model.hero {
                 Image(nsImage: hero.still).resizable().scaledToFill()
-                if moving && !reduceMotion { LoopingVideo(url: hero.video, playing: !running && !showSettings) }
+                if moving && !reduceMotion { LoopingVideo(url: hero.video, playing: !running && !covered) }
             }
             // carries the text on the right, whatever the video shows there
             LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: Ink.ground.opacity(0.6), location: 0.72),
@@ -68,12 +74,24 @@ struct MainView: View {
                 Text("LAUNCHER").font(.system(size: 9.5, weight: .bold)).tracking(2).foregroundStyle(.white.opacity(0.65))
             }
             HStack(spacing: 22) {
-                if let news = local?.news { Link(tr("공식 뉴스"), destination: news) }
+                if local?.news != nil {
+                    Button(tr("소식")) { withAnimation(.easeOut(duration: 0.2)) { showNews = true }; newsSeen = model.news.first?.url.absoluteString ?? newsSeen }
+                        .overlay(alignment: .topTrailing) {
+                            if let first = model.news.first, first.url.absoluteString != newsSeen { Circle().fill(Ink.cyan).frame(width: 6, height: 6).offset(x: 8) }
+                        }
+                }
                 Button(tr("기록")) { model.open(model.launcher.home.logs) }
                 Button(tr("설정")) { withAnimation(.easeOut(duration: 0.2)) { showSettings = true } }.keyboardShortcut(",", modifiers: .command)
             }
             .buttonStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.8))
             Spacer()
+            if let new = model.newVersion {
+                Button { model.replaceApp(with: .prepared) } label: {
+                    Label(tr("v%1로 업데이트", new), systemImage: "arrow.down.circle.fill").font(.system(size: 11.5, weight: .bold)).lineLimit(1)
+                        .padding(.horizontal, 9).padding(.vertical, 4).background(Ink.blue, in: Capsule())
+                }
+                .buttonStyle(.plain).disabled(model.work != nil).help(tr("런처를 껐다가 새 버전으로 다시 열어요."))
+            }
             Text(tr("비공식")).font(.system(size: 10.5, weight: .semibold)).padding(.horizontal, 7).padding(.vertical, 3).background(.white.opacity(0.14), in: Capsule())
             HStack(spacing: 6) {
                 Circle().fill(running ? Ink.ready : .white.opacity(0.5)).frame(width: 7, height: 7)
@@ -210,12 +228,13 @@ struct MainView: View {
         .padding(.horizontal, 16).padding(.bottom, 12)
     }
 
-    private var settingsOverlay: some View {
+    private func overlay(_ close: @escaping () -> Void, @ViewBuilder _ panel: () -> some View) -> some View {
         ZStack {
-            Color.black.opacity(0.55).contentShape(Rectangle()).onTapGesture { closeSettings() }
-            SettingsPanel(model: model, moving: $moving, close: closeSettings)
+            Color.black.opacity(0.55).contentShape(Rectangle()).onTapGesture(perform: close)
+            panel()
         }
         .transition(.opacity)
     }
     private func closeSettings() { withAnimation(.easeIn(duration: 0.16)) { showSettings = false } }
+    private func closeNews() { withAnimation(.easeIn(duration: 0.16)) { showNews = false } }
 }

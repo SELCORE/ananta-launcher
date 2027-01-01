@@ -16,6 +16,7 @@ Lade `AnantaLauncher.dmg` aus den [Releases](https://github.com/SELCORE/ananta-l
 - Führt den offiziellen PC-Installer aus, den du auswählst, und startet und beendet den offiziellen Launcher.
 - Zeigt anhand der Dateinamen, welcher Anti-Cheat beim Spiel dabei ist. Er schaut nur nach.
 - Einstellungen für Retina, Metal-HUD, Bildratenlimit, Vollbild, Tasten, Startargumente und Protokolle.
+- Er holt sich neue Versionen selbst und kehrt zur alten zurück, wenn die neue nicht startet. Außerdem zeigt er die News der offiziellen Seite.
 - 16 Sprachen, dieselben wie im Spiel.
 - Das Hintergrundvideo wird beim ersten Start von der offiziellen Seite geladen. Es liegt nicht in diesem Repository.
 
